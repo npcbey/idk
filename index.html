@@ -3,161 +3,387 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#201f2b">
-<title>Six Stars — Cinematic Intro</title>
+<title>Intro</title>
 <style>
-*{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#201f2b;color:#fff;font-family:Arial,Helvetica,sans-serif}
-#stage{position:fixed;inset:0;overflow:hidden;background:#201f2b}
-#stars{position:absolute;z-index:5;top:42%;left:50%;display:flex;gap:clamp(5px,1vw,13px);transform:translate(-50%,-50%);white-space:nowrap}
-.star{font-size:clamp(22px,4vw,48px);color:#fff;opacity:0;transform:translateY(-15px) scale(.5);text-shadow:0 0 12px #fff8;animation:star-pop .45s cubic-bezier(.2,.9,.25,1.35) forwards}
-.star:nth-child(1){animation-delay:.25s}.star:nth-child(2){animation-delay:.48s}.star:nth-child(3){animation-delay:.71s}.star:nth-child(4){animation-delay:.94s}.star:nth-child(5){animation-delay:1.17s}.star:nth-child(6){animation-delay:1.4s}
-@keyframes star-pop{to{opacity:1;transform:translateY(0) scale(1)}}
-#stars.fade{animation:fade-out .65s forwards}
-@keyframes fade-out{to{opacity:0;filter:blur(8px);transform:translate(-50%,-50%) scale(1.3)}}
-#gallery{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .7s ease}
-#gallery.go{opacity:1;visibility:visible}
-#track{position:absolute;inset:0 auto 0 0;width:500vw;height:100%;display:flex;will-change:transform}
-.panel{position:relative;width:100vw;height:100%;flex:none;overflow:hidden;transform:scale(1.12);transition:transform 2.2s cubic-bezier(.18,.7,.2,1)}
-.panel:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#08081188,transparent 45%,#09081422);pointer-events:none}
-.panel svg{width:100%;height:100%;display:block}
-#gallery.go #track{animation:pan 9.2s cubic-bezier(.55,.05,.2,1) forwards}
-@keyframes pan{
-  0%{transform:translateX(0) scale(1.05)}
-  19%{transform:translateX(-72vw) scale(1.13)}
-  39%{transform:translateX(-164vw) scale(1.04)}
-  59%{transform:translateX(-258vw) scale(1.14)}
-  79%{transform:translateX(-354vw) scale(1.04)}
-  100%{transform:translateX(-400vw) scale(.84)}
-}
-#gallery.go .panel{animation:panel-life 9.2s ease-in-out both}
-@keyframes panel-life{0%{filter:blur(4px)}8%{filter:blur(0)}88%{filter:blur(0)}100%{filter:blur(7px)}}
-#logo{position:absolute;inset:0;display:grid;place-items:center;background:#201f2b;opacity:0;visibility:hidden;transition:opacity 1.1s ease,visibility 1.1s}
-#logo.show{opacity:1;visibility:visible}
-.mark{width:clamp(58px,8vw,94px);aspect-ratio:1;border:1.5px solid #f3f0ff;border-radius:12px;display:grid;place-items:center;position:relative;transform:scale(.7);opacity:0}
-#logo.show .mark{animation:logo-in 1.25s cubic-bezier(.15,.8,.2,1) .2s forwards}
-.mark b{font-size:clamp(30px,4.5vw,48px);font-style:italic;letter-spacing:-.12em;margin-left:-5px}
-.mark span{position:absolute;right:8px;bottom:7px;font-size:17px}
-@keyframes logo-in{to{transform:scale(1);opacity:1}}
-#logo.glow .mark{box-shadow:0 0 15px #ff55db,0 0 38px #ff55db88;border-color:#ffb4ee}
-#logo.glow .mark b{color:#fff;text-shadow:0 0 12px #ff65e7}
-#end{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:#201f2b;opacity:0;visibility:hidden;transition:opacity .8s}
-#end.show{opacity:1;visibility:visible}
-#end h1{font-size:clamp(32px,7vw,76px);letter-spacing:.22em;margin:0 0 12px}
-#end p{font-size:11px;letter-spacing:.35em;color:#aaa8b8}
-#replay{margin-top:26px;border:1px solid #aaa8b8;background:transparent;color:white;padding:12px 19px;letter-spacing:.18em;cursor:pointer}
-#replay:hover{background:#fff;color:#201f2b}
-#skip{position:absolute;z-index:20;right:20px;top:18px;border:1px solid #ffffff55;background:#15141e88;color:#fff;padding:10px 13px;font-size:10px;letter-spacing:.18em;cursor:pointer}
-#skip:hover{background:#fff;color:#201f2b}
-@media(prefers-reduced-motion:reduce){.star,#track,.panel,.mark{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #1d1f2b; color: #fff; font-family: Arial, Helvetica, sans-serif; }
+  body.oynuyor { overflow: hidden; }
+
+  #intro { position: fixed; inset: 0; z-index: 10; overflow: hidden; background: #1d1f2b; }
+  #intro.bitti { opacity: 0; visibility: hidden; transition: opacity .8s, visibility 0s .8s; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #yildizTuval { pointer-events: none; }
+  .orta { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+
+  #logo {
+    width: clamp(90px, 11vw, 150px); aspect-ratio: 1; border-radius: 50%; opacity: 0;
+    border: 2px solid #fff; display: flex; align-items: center; justify-content: center;
+    font: italic 900 clamp(36px, 4.6vw, 62px) "Arial Black", Arial, sans-serif;
+  }
+
+  #gec {
+    position: absolute; right: 20px; bottom: 20px; padding: 10px 22px; cursor: pointer;
+    color: #fff; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.4);
+    border-radius: 30px; letter-spacing: 2px;
+  }
+
+  #devam { min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+           justify-content: center; gap: 24px; text-align: center; padding: 24px; }
+  #devam a { color: #1d1f2b; background: #ff8fc0; padding: 14px 32px; border-radius: 40px;
+             text-decoration: none; font-weight: bold; }
 </style>
 </head>
-<body>
-<div id="stage">
-  <button id="skip">ATLA ↗</button>
-  <div id="stars" aria-label="Altı yıldız">
-    <span class="star">★</span><span class="star">★</span><span class="star">★</span>
-    <span class="star">★</span><span class="star">★</span><span class="star">★</span>
-  </div>
+<body class="oynuyor">
 
-  <div id="gallery">
-    <div id="track">
-      <!-- 1: ornamental bird / tropical still life -->
-      <section class="panel">
-        <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
-          <defs><linearGradient id="a1" x2="0" y2="1"><stop stop-color="#132f56"/><stop offset=".55" stop-color="#ef6f9e"/><stop offset="1" stop-color="#f7b86c"/></linearGradient><radialGradient id="glow"><stop stop-color="#ffe7aa"/><stop offset="1" stop-color="#ff7ba8" stop-opacity="0"/></radialGradient></defs>
-          <rect width="1440" height="900" fill="url(#a1)"/><circle cx="720" cy="420" r="360" fill="url(#glow)"/>
-          <path d="M0 760Q350 600 720 760T1440 700V900H0" fill="#15253d"/>
-          <g opacity=".95" stroke="#f7d8a4" stroke-width="9" fill="none"><path d="M720 90Q520 210 600 420Q660 560 720 650Q780 560 840 420Q920 210 720 90Z"/><path d="M720 150Q420 160 340 390Q500 420 720 650Q940 420 1100 390Q1020 160 720 150Z"/></g>
-          <g fill="#142d4c"><path d="M720 250Q560 330 575 485Q650 465 720 390Q790 465 865 485Q880 330 720 250Z"/><path d="M720 370Q620 460 670 620L720 710L770 620Q820 460 720 370Z"/></g>
-          <g fill="#f8d17c"><circle cx="720" cy="350" r="32"/><path d="M690 380L720 470L750 380Z"/></g>
-          <g fill="#ffb8b2" opacity=".85"><circle cx="270" cy="230" r="45"/><circle cx="1170" cy="270" r="60"/><circle cx="1080" cy="610" r="30"/></g>
-          <g fill="#f8d8a0" font-family="Georgia" font-size="40" letter-spacing="12"><text x="95" y="130">PARADISE FOUND</text></g>
-          <g fill="#f6b85e"><path d="M110 900Q210 690 330 900M1110 900Q1230 650 1360 900" stroke="#f6b85e" stroke-width="18" fill="none"/></g>
-        </svg>
-      </section>
-      <!-- 2: lush jungle / wild cat -->
-      <section class="panel">
-        <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
-          <defs><linearGradient id="a2" x2="0" y2="1"><stop stop-color="#c6a63f"/><stop offset=".5" stop-color="#47753c"/><stop offset="1" stop-color="#172d28"/></linearGradient></defs>
-          <rect width="1440" height="900" fill="url(#a2)"/>
-          <g fill="#183d2c"><path d="M0 0H250L540 900H0Z"/><path d="M1440 0H1180L900 900H1440Z"/><path d="M250 0Q500 180 390 520Q280 800 440 900H700Q540 570 650 0Z"/></g>
-          <g fill="#8bb64b"><path d="M0 300Q200 80 400 260Q210 300 0 300M1440 210Q1210 40 1050 260Q1250 300 1440 210M80 660Q300 470 500 650Q280 730 80 660M1360 640Q1130 440 940 640Q1160 720 1360 640"/></g>
-          <g transform="translate(720 510)"><ellipse rx="210" ry="145" fill="#d4a34d"/><path d="M-165 -20Q-90 -210 0 -145Q90 -210 165 -20L120 120Q0 210 -120 120Z" fill="#d9b15d"/><path d="M-150 -30L-65 -80L-25 15L-130 55ZM150 -30L65 -80L25 15L130 55Z" fill="#20251e"/><ellipse cx="-70" cy="5" rx="24" ry="34" fill="#f5e6a5"/><ellipse cx="70" cy="5" rx="24" ry="34" fill="#f5e6a5"/><circle cx="-70" cy="8" r="11" fill="#18221b"/><circle cx="70" cy="8" r="11" fill="#18221b"/><path d="M-25 70Q0 92 25 70L0 105Z" fill="#3a2520"/></g>
-          <g fill="none" stroke="#e4c36a" stroke-width="13" opacity=".8"><path d="M130 0Q260 250 120 520T180 900"/><path d="M1300 0Q1180 230 1320 490T1260 900"/></g>
-          <text x="75" y="120" fill="#f5d77c" font-family="Georgia" font-size="42" letter-spacing="8">WILD HEART</text>
-        </svg>
-      </section>
-      <!-- 3: ornate arcade / pastel -->
-      <section class="panel">
-        <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
-          <defs><linearGradient id="a3" x2="0" y2="1"><stop stop-color="#f4c5a4"/><stop offset="1" stop-color="#6f7fa0"/></linearGradient></defs>
-          <rect width="1440" height="900" fill="url(#a3)"/>
-          <g fill="#d6a66d" stroke="#fff0d6" stroke-width="14"><path d="M80 900V360Q80 100 330 100Q580 100 580 360V900Z"/><path d="M860 900V360Q860 100 1110 100Q1360 100 1360 360V900Z"/></g>
-          <g fill="#5e647e"><path d="M170 900V370Q170 200 330 200Q490 200 490 370V900Z"/><path d="M950 900V370Q950 200 1110 200Q1270 200 1270 370V900Z"/></g>
-          <g fill="#f8d8a8"><circle cx="720" cy="430" r="220"/><circle cx="720" cy="430" r="165" fill="#e68e91"/><path d="M720 230Q570 330 650 520Q720 620 790 520Q870 330 720 230Z" fill="#f8c6bd"/></g>
-          <g fill="#f7e4c5"><path d="M720 280Q620 390 720 540Q820 390 720 280Z"/><path d="M650 420Q560 380 550 490Q640 550 700 510ZM790 420Q880 380 890 490Q800 550 740 510Z"/></g>
-          <g fill="#b85d76"><circle cx="290" cy="560" r="45"/><circle cx="1150" cy="560" r="45"/><path d="M260 610Q290 540 320 610L350 820H230ZM1120 610Q1150 540 1180 610L1210 820H1090Z"/></g>
-          <text x="470" y="790" fill="#fff1d6" font-family="Georgia" font-size="54" letter-spacing="12">DREAM PARADE</text>
-        </svg>
-      </section>
-      <!-- 4: flamingo / retro resort -->
-      <section class="panel">
-        <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
-          <defs><linearGradient id="a4" x2="0" y2="1"><stop stop-color="#f5a8b5"/><stop offset=".55" stop-color="#f6d19a"/><stop offset="1" stop-color="#557b89"/></linearGradient></defs>
-          <rect width="1440" height="900" fill="url(#a4)"/><circle cx="1120" cy="190" r="110" fill="#fff0c7"/>
-          <path d="M0 600Q400 520 760 600T1440 560V900H0" fill="#4c8791"/><path d="M0 710Q400 640 800 710T1440 680" fill="none" stroke="#f8d6a4" stroke-width="12"/>
-          <g fill="none" stroke="#e84f83" stroke-width="32" stroke-linecap="round"><path d="M590 690Q480 510 580 350Q650 250 750 320Q810 365 770 430Q735 470 690 430"/><path d="M590 690L560 850"/><path d="M590 690Q670 700 720 850"/></g>
-          <g fill="#ed5c8d"><ellipse cx="565" cy="330" rx="75" ry="50"/><path d="M510 315Q470 250 520 230Q560 220 570 270Z"/></g>
-          <g fill="#182d3d"><path d="M510 270L450 250L505 295Z"/></g>
-          <g fill="#274e59"><path d="M80 640Q180 410 280 640Q190 580 80 640M1080 620Q1190 360 1300 620Q1180 570 1080 620"/></g>
-          <g fill="none" stroke="#274e59" stroke-width="20"><path d="M180 900V520M1260 900V500"/></g>
-          <text x="90" y="140" fill="#fff2d8" font-family="Georgia" font-size="52" letter-spacing="10">SUNSET CLUB</text>
-        </svg>
-      </section>
-      <!-- 5: illustrated collage finale -->
-      <section class="panel">
-        <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
-          <defs><linearGradient id="a5" x2="1" y2="1"><stop stop-color="#241b42"/><stop offset=".5" stop-color="#a8445d"/><stop offset="1" stop-color="#e8a65d"/></linearGradient></defs>
-          <rect width="1440" height="900" fill="url(#a5)"/>
-          <g opacity=".95"><path d="M0 0H480V900H0Z" fill="#e8c28e"/><path d="M480 0H960V900H480Z" fill="#314a64"/><path d="M960 0H1440V900H960Z" fill="#b85b63"/></g>
-          <g fill="#f5d9ad" opacity=".9"><circle cx="240" cy="280" r="160"/><circle cx="720" cy="300" r="175"/><circle cx="1200" cy="270" r="150"/></g>
-          <g fill="#24334a"><path d="M80 760Q80 430 240 410Q400 430 400 760Z"/><path d="M540 780Q540 410 720 390Q900 410 900 780Z"/><path d="M1030 760Q1030 430 1200 400Q1370 430 1370 760Z"/></g>
-          <g fill="#f0a1a1"><path d="M150 440Q240 320 330 440L300 510H180Z"/><path d="M620 440Q720 300 820 440L790 520H650Z"/><path d="M1100 440Q1200 320 1300 440L1270 510H1130Z"/></g>
-          <g fill="#f5d8a1" font-family="Georgia" font-size="55" letter-spacing="8" text-anchor="middle"><text x="240" y="160">THE</text><text x="720" y="160">GOOD</text><text x="1200" y="160">LIFE</text></g>
-          <path d="M0 840Q360 760 720 840T1440 820" fill="none" stroke="#f8c66e" stroke-width="18"/>
-        </svg>
-      </section>
-    </div>
-  </div>
+<section id="intro">
+  <canvas id="tuval"></canvas>
+  <canvas id="yildizTuval"></canvas>
+  <div class="orta"><div id="logo"><span></span></div></div>
+  <button id="gec">GEÇ ▶</button>
+</section>
 
-  <div id="logo"><div class="mark"><b>N</b><span>★</span></div></div>
-  <div id="end"><div><h1>YOUR TITLE</h1><p>AN ORIGINAL WORLD</p><button id="replay">INTRO'YU TEKRAR OYNAT</button></div></div>
-</div>
+<section id="devam">
+  <h1>Projelerim</h1>
+  <p>Buraya kendi içeriğini ekle.</p>
+  <a href="https://github.com/KULLANICI_ADIN">GitHub'a git</a>
+</section>
+
 <script>
-(() => {
- const stars=document.getElementById('stars');
- const gallery=document.getElementById('gallery');
- const logo=document.getElementById('logo');
- const end=document.getElementById('end');
- const skip=document.getElementById('skip');
- const replay=document.getElementById('replay');
- let timers=[];
- function later(fn,ms){timers.push(setTimeout(fn,ms))}
- function clear(){timers.forEach(clearTimeout);timers=[]}
- function finish(){clear();stars.style.display='none';gallery.classList.remove('go');logo.classList.add('show','glow');later(()=>logo.classList.remove('glow'),1900);later(()=>{logo.classList.remove('show');end.classList.add('show')},3900)}
- function start(){
-  clear();end.classList.remove('show');logo.classList.remove('show','glow');
-  stars.style.display='flex';stars.classList.remove('fade');gallery.classList.remove('go');
-  void stars.offsetWidth;
-  later(()=>stars.classList.add('fade'),2200);
-  later(()=>{stars.style.display='none';gallery.classList.add('go')},2850);
-  later(finish,12200);
- }
- skip.addEventListener('click',finish);
- replay.addEventListener('click',start);
- start();
-})();
+  // ===== BURADAN DEĞİŞTİR =====
+  const LOGO_YAZI = "AB";          // logodaki harflerin
+  const RESIM_SAYISI = 5;          // resim1 (en önde) ... resim5 (en arkada, finalde görünür)
+  // resimN.jpg : ortası otomatik oyulur, arkadaki resim içinden görünür
+  // resimN.png : şeffaf PNG koyarsan kendi boşlukları kullanılır
+  // ============================
+
+  const $ = id => document.getElementById(id);
+  const sinirla = x => Math.min(1, Math.max(0, x));
+  const aralik = (t, a, b) => { const k = sinirla((t - a) / (b - a)); return k * k * (3 - 2 * k); };
+  const YILDIZ = "M12 1l2.7 8.2h8.6l-7 5.1 2.7 8.2-7-5.1-7 5.1 2.7-8.2-7-5.1h8.6z";
+  const RENKLER = ["#ffb066", "#ff8a8a", "#ff6fb5", "#f857d6", "#e445ee", "#c83cff"];
+  const SON_KAT = RESIM_SAYISI - 1;
+  const logo = $("logo");
+  logo.firstChild.textContent = LOGO_YAZI;
+
+  const tuval = $("tuval"), ctx = tuval.getContext("2d");
+  const yt = $("yildizTuval"), y2 = yt.getContext("2d");
+  const yildizSekli = new Path2D(YILDIZ);
+
+  // ================= YILDIZLAR =================
+  // (x,y) merkezli, "boy" genişliğinde yıldız (24x24 çizimin merkezi 12, 12.5)
+  function yildiz(x, y, boy, dolgu, opaklik) {
+    y2.save();
+    y2.globalAlpha = opaklik;
+    y2.translate(x, y); y2.scale(boy / 22, boy / 22); y2.translate(-12, -12.5);
+    y2.fillStyle = dolgu; y2.fill(yildizSekli);
+    y2.restore();
+  }
+
+  // Yıldız şeklinde pencere: dışı karanlık, kenarı ışıklı, içi arkayı gösterir
+  function pencere(cx, cy, buyukluk, isik, disKaranlik, oran) {
+    const W = innerWidth, H = innerHeight;
+    if (disKaranlik) {
+      y2.globalAlpha = 1; y2.fillStyle = "#1d1f2b"; y2.fillRect(0, 0, W, H);
+    }
+    const r = Math.min(buyukluk * 2.6, Math.max(W, H));
+    const hale = y2.createRadialGradient(cx, cy, 0, cx, cy, r);
+    hale.addColorStop(0, "rgba(255,90,170,.45)");
+    hale.addColorStop(.4, "rgba(170,50,230,.18)");
+    hale.addColorStop(1, "rgba(170,50,230,0)");
+    y2.globalAlpha = isik; y2.fillStyle = hale; y2.fillRect(0, 0, W, H);
+
+    const d = y2.createLinearGradient(2, 6, 22, 18);
+    d.addColorStop(0, "#ffb03d"); d.addColorStop(.5, "#ff3d9a"); d.addColorStop(1, "#a51cff");
+    for (let n = 28; n >= 1; n--) // dışa doğru sönen ışınlar
+      yildiz(cx, cy, buyukluk * (1 + n * .045), d, .14 * (1 - n / 29) * isik);
+
+    if (disKaranlik) {
+      y2.globalCompositeOperation = "destination-out";
+      yildiz(cx, cy, buyukluk, "#000", 1);
+      y2.globalCompositeOperation = "source-over";
+    }
+
+    const k = buyukluk / 22;
+    y2.save();
+    y2.translate(cx, cy); y2.scale(k, k); y2.translate(-12, -12.5);
+    y2.globalAlpha = isik;
+    y2.lineJoin = "round";
+    y2.shadowColor = "#ff4fb8"; y2.shadowBlur = 28 * oran;
+    y2.strokeStyle = d; y2.lineWidth = 6 / k; y2.stroke(yildizSekli);
+    y2.strokeStyle = "rgba(255,255,255,.85)"; y2.lineWidth = 1.5 / k; y2.stroke(yildizSekli);
+    y2.restore();
+    y2.globalAlpha = 1;
+  }
+
+  // Kapanış yıldızının boyut eğrisi [zaman, kat]
+  const KAPANIS = [[10.86, 160], [11.0, 35], [11.1, 7.5], [11.2, 2.7], [11.32, .9], [11.5, .7]];
+  function kapanisBoyu(t) {
+    for (let i = 1; i < KAPANIS.length; i++) {
+      const [a, x] = KAPANIS[i - 1], [b, y] = KAPANIS[i];
+      if (t <= b) return x * Math.pow(y / x, sinirla((t - a) / (b - a)));
+    }
+    return KAPANIS[KAPANIS.length - 1][1];
+  }
+
+  function yildizCiz(t) {
+    const oran = Math.min(devicePixelRatio || 1, 2);
+    const W = innerWidth, H = innerHeight;
+    if (yt.width !== Math.round(W * oran) || yt.height !== Math.round(H * oran)) {
+      yt.width = Math.round(W * oran); yt.height = Math.round(H * oran);
+    }
+    y2.setTransform(oran, 0, 0, oran, 0, 0);
+    y2.clearRect(0, 0, W, H);
+    const cx = W / 2, cy = H / 2;
+    const boy = Math.max(22, W * .031), ara = boy * 1.4;
+
+    // 1) Altı yıldız belirir, beyazlaşır, hızla birleşir
+    if (t < 1.62) {
+      const beyaz = aralik(t, .6, 1);
+      const kalan = z => 1 - aralik(z, 1.38, 1.62); // 1: ayrı, 0: birleşmiş
+      for (let i = 0; i < 6; i++) {
+        const gorun = aralik(t, .15 + i * .04, .4 + i * .04);
+        const renk = `color-mix(in srgb, #fff ${beyaz * 100}%, ${RENKLER[i]})`;
+        const x = cx + (i - 2.5) * ara * kalan(t);
+        const iz = (i - 2.5) * ara * (kalan(t - .05) - kalan(t));
+        y2.shadowColor = RENKLER[i];
+        y2.shadowBlur = (18 - 12 * beyaz) * oran;
+        if (Math.abs(iz) < 1) yildiz(x, cy, boy, renk, gorun);
+        else {
+          y2.shadowBlur = 0;
+          for (let n = 0; n < 16; n++) yildiz(x + iz * n / 15, cy, boy, renk, .2);
+        }
+      }
+      y2.shadowBlur = 0;
+    }
+    // 2) Tek yıldız büyürken şeffaflaşıp resimlere açılır
+    else if (t < 2.32) {
+      const patla = sinirla((t - 1.76) / .5);
+      const buyukluk = boy * (1 + .45 * aralik(t, 1.62, 1.8)) * Math.pow(150, Math.pow(patla, 1.7));
+      const isik = aralik(t, 1.62, 1.82) * (1 - aralik(t, 2.14, 2.32));
+      pencere(cx, cy, buyukluk, isik, t >= 1.76, oran);
+      yildiz(cx, cy, buyukluk, "#fff", 1 - aralik(t, 1.74, 1.98));
+    }
+    // 3) Sonda yıldız pencere kapanır, küçük beyaz yıldız kalır
+    else if (t >= 10.86 && t < 11.85) {
+      const buyukluk = boy * kapanisBoyu(t);
+      const isik = aralik(t, 10.86, 10.94) * (1 - aralik(t, 11.1, 11.3));
+      pencere(cx, cy, buyukluk, isik, true, oran);
+      if (t > 11.02) { // pencerenin içi kararır
+        yildiz(cx, cy, buyukluk, "#1d1f2b", aralik(t, 11.02, 11.18));
+        yildiz(cx, cy, buyukluk, "#fff", aralik(t, 11.16, 11.38) * (1 - aralik(t, 11.62, 11.82)));
+      }
+    }
+  }
+
+  // ================= RESİM KATMANLARI =================
+  const resimler = [], katmanlar = [], bulaniklar = [];
+  const yukle = yol => new Promise(coz => {
+    const r = new Image();
+    r.onload = () => coz(r); r.onerror = () => coz(null); r.src = yol;
+  });
+  const yuklemeler = Array.from({ length: RESIM_SAYISI }, (_, i) =>
+    yukle(`resim${i + 1}.png`).then(png => png
+      ? (resimler[i] = { img: png, seffaf: true })
+      : yukle(`resim${i + 1}.jpg`).then(jpg => resimler[i] = { img: jpg, seffaf: false })));
+
+  function leke(g, x, y, r, ic, renk, dis) {
+    const d = g.createRadialGradient(x, y, 0, x, y, r);
+    d.addColorStop(0, renk); d.addColorStop(ic, renk); d.addColorStop(1, dis);
+    g.fillStyle = d;
+    g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  }
+
+  // Resim yoksa görünecek geçici sahne
+  function geciciCiz(g, i, W, H) {
+    const [a, b] = [["#16204a","#c0392b"], ["#1e4d1a","#f39c12"], ["#7a5a1e","#f0dc8a"],
+                    ["#5f86c8","#ff8fb8"], ["#2a0f0a","#ff7a1a"]][i % 5];
+    g.fillStyle = a; g.fillRect(0, 0, W, H);
+    g.fillStyle = b;
+    for (let n = 0; n < 60; n++) {
+      g.globalAlpha = .35 + (n % 4) * .18;
+      g.beginPath();
+      g.ellipse((n * 0.618 % 1) * W, (n * 0.377 % 1) * H, W * (.015 + n % 5 * .012), W * .012, n * 1.3, 0, 7);
+      g.fill();
+    }
+    g.globalAlpha = 1; g.fillStyle = "#fff"; g.textAlign = "center";
+    g.font = `900 ${W * .045}px Arial`;
+    g.fillText(`RESİM ${i + 1}`, W / 2, H * (i === SON_KAT ? .55 : .17));
+  }
+
+  function kopya(kaynak, W, H) {
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(W)); c.height = Math.max(1, Math.round(H));
+    const g = c.getContext("2d");
+    g.imageSmoothingQuality = "high";
+    g.drawImage(kaynak, 0, 0, c.width, c.height);
+    return c;
+  }
+
+  function katmanlariKur() {
+    const oran = Math.min(devicePixelRatio || 1, 1920 / innerWidth);
+    const W = tuval.width = Math.round(innerWidth * oran);
+    const H = tuval.height = Math.round(innerHeight * oran);
+    for (let i = 0; i < RESIM_SAYISI; i++) {
+      const k = katmanlar[i] || (katmanlar[i] = document.createElement("canvas"));
+      k.width = W; k.height = H;
+      const g = k.getContext("2d");
+      const { img, seffaf } = resimler[i];
+      if (img) {
+        const o = Math.max(W / img.width, H / img.height);
+        g.drawImage(img, (W - img.width * o) / 2, (H - img.height * o) / 2, img.width * o, img.height * o);
+      } else geciciCiz(g, i, W, H);
+
+      g.save();
+      g.translate(W / 2, H / 2); g.scale(W / 2, H / 2);
+      if (!seffaf && i < SON_KAT) {
+        g.globalCompositeOperation = "source-atop";   // delik çevresine gölge
+        leke(g, 0, 0, .75, .4, "rgba(10,8,20,.65)", "rgba(10,8,20,0)");
+        g.globalCompositeOperation = "destination-out"; // ortayı oy
+        leke(g, 0, 0, .45, .68, "#000", "rgba(0,0,0,0)");
+        for (let n = 0; n < 9; n++) {
+          const a = n * .698 + i, r = .12 + ((n * 7 + i * 3) % 5) * .012;
+          leke(g, Math.cos(a) * .27, Math.sin(a) * .27, r, .55, "#000", "rgba(0,0,0,0)");
+        }
+      }
+      if (i === 0) {
+        g.globalCompositeOperation = "destination-in";
+        leke(g, 0, 0, 1.02, .72, "#000", "rgba(0,0,0,0)");
+      }
+      g.restore();
+      // yakından geçerken kullanılacak bulanık kopya
+      bulaniklar[i] = kopya(kopya(k, W / 14, H / 14), W / 4, H / 4);
+    }
+  }
+
+  // ================= KAMERA =================
+  // Her resimde yavaşlar, geçişte hızlanır: [zaman, derinlik] noktaları
+  const L = 5.4 / (RESIM_SAYISI - 1.5);
+  const NOKTA = [[1.76, -.4]];
+  for (let i = 0; i < SON_KAT; i++)
+    NOKTA.push([2.15 + i * L, i - .1], [2.15 + (i + .5) * L, i + .2]);
+  NOKTA.push([8.35, SON_KAT + 1.25]);
+
+  const fark = NOKTA.slice(1).map((p, i) => (p[1] - NOKTA[i][1]) / (p[0] - NOKTA[i][0]));
+  const egim = NOKTA.map((_, i) => i === 0 ? fark[0]
+    : i === NOKTA.length - 1 ? 0 : 2 / (1 / fark[i - 1] + 1 / fark[i]));
+
+  function kameraYeri(t) {
+    if (t <= NOKTA[0][0]) return NOKTA[0][1];
+    for (let i = 1; i < NOKTA.length; i++) {
+      const [x1, y1] = NOKTA[i];
+      if (t > x1) continue;
+      const [x0, y0] = NOKTA[i - 1], h = x1 - x0, k = (t - x0) / h, k2 = k * k, k3 = k2 * k;
+      return (2*k3 - 3*k2 + 1) * y0 + (k3 - 2*k2 + k) * h * egim[i - 1]
+           + (-2*k3 + 3*k2) * y1 + (k3 - k2) * h * egim[i];
+    }
+    return NOKTA[NOKTA.length - 1][1];
+  }
+
+  function sahneCiz(kamera, t) {
+    const W = tuval.width, H = tuval.height;
+    for (let i = SON_KAT; i >= 0; i--) {
+      let olcek = Math.pow(2, kamera - i);
+      if (i === SON_KAT) olcek = Math.min(1, olcek) * (1 + .04 * aralik(t, 7.5, 10.2));
+      const opaklik = i === SON_KAT ? 1 : 1 - aralik(olcek, 3, 4.5);
+      if (olcek < .02 || opaklik <= 0) continue;
+      const x = W * (1 - olcek) / 2, y = H * (1 - olcek) / 2;
+      const b = i === SON_KAT ? 0 : aralik(olcek, 1.25, 2.4); // alan derinliği
+      if (b < 1) { ctx.globalAlpha = opaklik * Math.min(1, 2 * (1 - b)); ctx.drawImage(katmanlar[i], x, y, W * olcek, H * olcek); }
+      if (b > 0) { ctx.globalAlpha = opaklik * Math.min(1, 2 * b); ctx.drawImage(bulaniklar[i], x, y, W * olcek, H * olcek); }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function boya(renk, opaklik, mod = "source-over") {
+    if (opaklik <= 0) return;
+    ctx.globalCompositeOperation = mod;
+    ctx.globalAlpha = opaklik;
+    ctx.fillStyle = renk;
+    ctx.fillRect(0, 0, tuval.width, tuval.height);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 1;
+  }
+
+  const GERI = 10.2, GERI_SON = 11.02;
+
+  function ucusCiz(t) {
+    const W = tuval.width, H = tuval.height;
+    ctx.clearRect(0, 0, W, H);
+    const acik = t >= 1.76 && t < 11.2;
+    tuval.style.opacity = acik ? 1 : 0;
+    if (!acik) return;
+
+    const geri = sinirla((t - GERI) / (GERI_SON - GERI));
+    const kamera = geri > 0
+      ? kameraYeri(8.35) - (kameraYeri(8.35) + .1) * Math.pow(geri, 1.7)
+      : kameraYeri(t);
+    sahneCiz(kamera, t);
+
+    // hareket bulanıklığı: açılışta ve geri sarmada
+    const bulanik = geri > 0 ? aralik(geri, .05, .8) * 1.4 : 1 - aralik(t, 1.85, 2.2);
+    if (bulanik > 0) {
+      ctx.globalAlpha = .25;
+      for (let n = 1; n <= 6; n++) {
+        const m = 1 + n * .018 * bulanik;
+        ctx.drawImage(tuval, W * (1 - m) / 2, H * (1 - m) / 2, W * m, H * m);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // renk efektleri
+    const kose = ctx.createRadialGradient(W / 2, H / 2, H * .3, W / 2, H / 2, Math.hypot(W, H) / 2);
+    kose.addColorStop(0, "rgba(10,8,20,0)"); kose.addColorStop(1, "rgba(10,8,20,.55)");
+    boya(kose, 1);
+    boya("#fff", .5 * (t < 2.2 ? 1 - aralik(t, 1.85, 2.15) : 0));                       // açılış parlaması
+    boya("#ffc08a", .35 * aralik(t, 10.25, 10.45) * (1 - aralik(t, 10.7, 10.9)), "lighter"); // geri sarmada ışık patlaması
+    boya("#8b3fe0", .9 * aralik(t, 10.72, 10.96), "color");                              // mora dönüş
+    boya("#ff4fa0", .25 * aralik(t, 10.75, 10.98), "screen");
+
+    // kamera: açılışta yakından geri sekip, uçarken hafifçe salınır
+    const sek = Math.pow(1 - sinirla((t - 1.76) / .42), 3);
+    const salin = aralik(t, 2.1, 2.7) * (1 - aralik(t, 6.8, 7.6));
+    tuval.style.transform =
+      `translate(${Math.sin(t * 1.7) * .7 * salin}%, ${Math.cos(t * 1.3) * .6 * salin}%) ` +
+      `rotate(${Math.sin(t * 1.1) * .35 * salin}deg) scale(${(1 + .9 * sek) * (1 + .03 * salin)})`;
+  }
+
+  // ================= LOGO =================
+  function logoCiz(t) {
+    const ciz = aralik(t, 11.45, 11.85);            // yukarıdan aşağı çizilir
+    const parlama = 1 - aralik(t, 12.35, 13.1);
+    logo.style.opacity = ciz > 0 ? 1 : 0;
+    logo.style.clipPath = ciz < 1 ? `inset(-60px -60px ${100 - ciz * 100}% -60px)` : "none";
+    logo.style.transform = `scale(${.94 + .06 * aralik(t, 11.45, 12.1)})`;
+    logo.firstChild.style.opacity = aralik(t, 11.65, 11.95);
+    logo.style.boxShadow =
+      `0 -4px ${22 * parlama}px rgba(255,165,60,${parlama}), 0 5px ${30 * parlama}px rgba(235,50,220,${parlama}), ` +
+      `inset 0 0 ${12 * parlama}px rgba(255,90,200,${.6 * parlama})`;
+  }
+
+  // ================= OYNATICI =================
+  const SON = 14.3;
+  function kare(t) { yildizCiz(t); ucusCiz(t); logoCiz(t); }
+
+  let bitti = false, baslangic = null;
+  function bitir() {
+    bitti = true;
+    $("intro").classList.add("bitti");
+    document.body.classList.remove("oynuyor");
+  }
+  $("gec").onclick = bitir;
+
+  function oynat(zaman) {
+    if (bitti) return;
+    if (baslangic === null) baslangic = zaman;
+    const t = (zaman - baslangic) / 1000;
+    kare(t);
+    if (t > SON) bitir(); else requestAnimationFrame(oynat);
+  }
+  Promise.all(yuklemeler).then(() => {
+    katmanlariKur();
+    addEventListener("resize", katmanlariKur);
+    requestAnimationFrame(oynat);
+  });
 </script>
 </body>
 </html>
