@@ -35,10 +35,25 @@
   }
 
   #gec {
-    position: absolute; right: 20px; bottom: 20px; padding: 10px 22px; cursor: pointer;
-    color: #fff; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.4);
-    border-radius: 30px; letter-spacing: 2px;
+    position: absolute; right: 20px; bottom: 20px; padding: 0 0 7px; cursor: pointer;
+    color: #fff; background: transparent; border: 0; border-radius: 0;
+    font: inherit; letter-spacing: 2px; text-decoration: none;
     opacity: 1; transition: opacity .3s ease, visibility .3s ease;
+  }
+  #gec::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.95) 22%, rgba(255,255,255,.95) 78%, transparent);
+    opacity: 0;
+    transform: translateY(7px);
+    transition: transform .32s ease, opacity .32s ease;
+    pointer-events: none;
+  }
+  #gec:hover::after, #gec:focus-visible::after {
+    opacity: 1;
+    transform: translateY(0);
   }
   #gec.gizli { opacity: 0; visibility: hidden; pointer-events: none; }
 
