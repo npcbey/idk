@@ -335,13 +335,22 @@
   }
 
   // ================= KAMERA =================
-  // Sabit hızla ileri: yavaşlama / hızlanma / geri çekilme yok
-  // CAM_BASLA: yıldız büyümeye başladığı an kamera da ilerlemeye başlar
+  // İleri uçuş: kamera ilk andan itibaren sabit hızla ilerler,
+  // yalnızca hedefe yaklaşırken kontrollü biçimde yavaşlar.
+  // CAM_BASLA: yıldız büyümeye başladığı an kamera da doğrudan harekete geçer.
   const CAM_BASLA = 1.54, CAM_BITIS = 8.35;
   const CAM_ILK = -.4, CAM_SON = SON_KAT + 1.25;
   function kameraYeri(t) {
     const k = sinirla((t - CAM_BASLA) / (CAM_BITIS - CAM_BASLA));
-    return CAM_ILK + (CAM_SON - CAM_ILK) * k;
+    const frenBaslangici = .78;
+    const hizCarpani = 1 / ((1 + frenBaslangici) / 2);
+    let ilerleme = k * hizCarpani;
+    if (k > frenBaslangici) {
+      const u = (k - frenBaslangici) / (1 - frenBaslangici);
+      ilerleme = frenBaslangici * hizCarpani +
+        hizCarpani * (1 - frenBaslangici) * (u - .5 * u * u);
+    }
+    return CAM_ILK + (CAM_SON - CAM_ILK) * ilerleme;
   }
 
   // 5. resim: kamera ilerledikçe büyür, S_X0'dan sonra yumuşakça yavaşlar (ani durma yok),
@@ -387,17 +396,12 @@
     ctx.globalAlpha = 1;
   }
 
-  // GERI: geri sarma başlangıcı. Ne kadar büyükse o kadar hızlı (bitiş 11.02 sabit)
-  const GERI = 10.45, GERI_SON = 11.02;
-  // Geri sarma eğrisi [zaman, ilerleme]: 10.4-10.5 arasında çok hızlı, sonra yavaşlıyor
-  const GERI_EGRI = [[10.2, 0], [10.3, .03], [10.4, .12], [10.5, .43], [10.6, .52], [10.7, .62], [10.8, .76], [10.9, .88], [11.02, 1]];
+  // Kamera dönüşü: daha uzun bir hazırlık, akıcı hızlanma ve yumuşak iniş.
+  const GERI = 9.95, GERI_SON = 11.02;
   function geriIlerleme(t) {
-    t = 10.2 + sinirla((t - GERI) / (GERI_SON - GERI)) * .82; // eğriyi kısa süreye sıkıştır
-    for (let i = 1; i < GERI_EGRI.length; i++) {
-      const [a, x] = GERI_EGRI[i - 1], [b, y] = GERI_EGRI[i];
-      if (t <= b) { const k = sinirla((t - a) / (b - a)); return x + (y - x) * (k * k * (3 - 2 * k) * .5 + k * .5); }
-    }
-    return 1;
+    const k = sinirla((t - GERI) / (GERI_SON - GERI));
+    // Smootherstep: başlangıçta ve bitişte hız sıfıra yaklaşır; ortada akıcı biçimde hızlanır.
+    return k * k * k * (k * (k * 6 - 15) + 10);
   }
 
   // Geri sarma sırasındaki kamera yeri
@@ -427,8 +431,15 @@
     const kamera = geri > 0 ? kameraGeri(t) : kameraYeri(t);
     sahneCiz(kamera, t);
 
-    // hareket bulanıklığı: açılışta ve sondaki geri sarmada (3 adım, daha hafif)
-    const bulanik = geri > 0 ? aralik(geri, .05, .8) * 1.4 : 1 - aralik(t, 1.95, 2.2);
+    // İleri uçuşta hafifçe oluşan, yolculuğun ortasında belirginleşip hedefte sönen bulanıklık.
+    // Geri dönüşteki bulanıklık ayrı tutulur.
+    const ileri = sinirla((t - CAM_BASLA) / (CAM_BITIS - CAM_BASLA));
+    // Kamera 5. resme yaklaşırken hareket bulanıklığı, resim belirginleşene
+    // kadar kademeli olarak azalır ve 5. resimde tamamen kapanır.
+    const besinciResmeGelis = aralik(kamera, SON_KAT - 1.35, SON_KAT - .05);
+    const ileriBulanik = aralik(ileri, .02, .24) * (1 - besinciResmeGelis);
+    const geriBulanik = aralik(geri, .04, .42) * (1 - aralik(geri, .72, .98));
+    const bulanik = geri > 0 ? geriBulanik * .9 : ileriBulanik * .48;
     if (bulanik > 0) {
       ctx.globalAlpha = .25;
       for (let n = 1; n <= 3; n++) {
