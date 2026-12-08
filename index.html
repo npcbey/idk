@@ -178,13 +178,15 @@
       yildiz(cx, cy, buyukluk, "#fff", 1 - aralik(t, 1.7, 1.85));
     }
     // 3) Sonda yıldız pencere kapanır, küçük beyaz yıldız kalır
-    else if (t >= 10.96 && t < 11.9) {
-      const buyukluk = boy * kapanisBoyu(t);
-      const isik = aralik(t, 10.96, 11.04) * (1 - aralik(t, 11.2, 11.38));
+    // KAYMA kadar erkene alındı: 1. resim ekrana geldiği an yıldız da başlar
+    else if (t + KAYMA >= 10.96 && t + KAYMA < 11.9) {
+      const ts = t + KAYMA;
+      const buyukluk = boy * kapanisBoyu(ts);
+      const isik = aralik(ts, 10.96, 11.04) * (1 - aralik(ts, 11.2, 11.38));
       pencere(cx, cy, buyukluk, isik, true, oran);
-      if (t > 11.08) { // pencerenin içi kararır
-        yildiz(cx, cy, buyukluk, "#1d1f2b", aralik(t, 11.08, 11.28));
-        yildiz(cx, cy, buyukluk, "#fff", aralik(t, 11.24, 11.42) * (1 - aralik(t, 11.66, 11.86)));
+      if (ts > 11.08) { // pencerenin içi kararır
+        yildiz(cx, cy, buyukluk, "#1d1f2b", aralik(ts, 11.08, 11.28));
+        yildiz(cx, cy, buyukluk, "#fff", aralik(ts, 11.24, 11.42) * (1 - aralik(ts, 11.66, 11.86)));
       }
     }
   }
@@ -335,6 +337,22 @@
     return 1;
   }
 
+  // Geri sarma sırasındaki kamera yeri
+  function kameraGeri(t) {
+    return kameraYeri(CAM_BITIS) - (kameraYeri(CAM_BITIS) + .1) * geriIlerleme(t);
+  }
+
+  // 1. resim geri sarmada bu ölçeğe inince ekranda görünür sayılır ve yıldız o an başlar
+  // (büyük değer = yıldız daha erken, küçük değer = daha geç)
+  const IMG1_OLCEK = 3.5;
+  function ilkResimZamani() {
+    for (let t = GERI; t <= GERI_SON; t += .005)
+      if (Math.pow(2, kameraGeri(t)) < IMG1_OLCEK) return t;
+    return GERI_SON;
+  }
+  // Kapanış yıldızı + logo zamanlamasını bu kadar saniye öne al (orijinal başlangıç 10.96)
+  const KAYMA = Math.max(0, 10.96 - ilkResimZamani());
+
   function ucusCiz(t) {
     const W = tuval.width, H = tuval.height;
     ctx.clearRect(0, 0, W, H);
@@ -343,9 +361,7 @@
     if (!acik) return;
 
     const geri = sinirla((t - GERI) / (GERI_SON - GERI));
-    const kamera = geri > 0
-      ? kameraYeri(8.35) - (kameraYeri(8.35) + .1) * geriIlerleme(t)
-      : kameraYeri(t);
+    const kamera = geri > 0 ? kameraGeri(t) : kameraYeri(t);
     sahneCiz(kamera, t);
 
     // hareket bulanıklığı: açılışta ve sondaki geri sarmada (3 adım, daha hafif)
@@ -401,7 +417,7 @@
 
   // ================= OYNATICI =================
   const SON = 15.2;
-  function kare(t) { yildizCiz(t); ucusCiz(t); logoCiz(t); }
+  function kare(t) { yildizCiz(t); ucusCiz(t); logoCiz(t + KAYMA); }
 
   let bitti = false, baslangic = null;
   function bitir() {
