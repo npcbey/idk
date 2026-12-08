@@ -106,8 +106,9 @@
 
     const d = y2.createLinearGradient(2, 6, 22, 18);
     d.addColorStop(0, "#ffb03d"); d.addColorStop(.5, "#ff3d9a"); d.addColorStop(1, "#a51cff");
-    for (let n = 28; n >= 1; n--) // dışa doğru sönen ışınlar
-      yildiz(cx, cy, buyukluk * (1 + n * .045), d, .14 * (1 - n / 29) * isik);
+    // dışa doğru sönen ışınlar (performans için 3'er atlayarak, daha az çizim)
+    for (let n = 28; n >= 1; n -= 3)
+      yildiz(cx, cy, buyukluk * (1 + n * .045), d, .36 * (1 - n / 29) * isik);
 
     if (disKaranlik) {
       y2.globalCompositeOperation = "destination-out";
@@ -120,7 +121,8 @@
     y2.translate(cx, cy); y2.scale(k, k); y2.translate(-12, -12.5);
     y2.globalAlpha = isik;
     y2.lineJoin = "round";
-    y2.shadowColor = "#ff4fb8"; y2.shadowBlur = 28 * oran;
+    // yıldız büyüdükçe pahalı gölgeyi söndür
+    y2.shadowColor = "#ff4fb8"; y2.shadowBlur = 28 * oran * (1 - aralik(buyukluk, W * .15, W * .6));
     y2.strokeStyle = d; y2.lineWidth = 6 / k; y2.stroke(yildizSekli);
     y2.strokeStyle = "rgba(255,255,255,.85)"; y2.lineWidth = 1.5 / k; y2.stroke(yildizSekli);
     y2.restore();
@@ -138,7 +140,7 @@
   }
 
   function yildizCiz(t) {
-    const oran = Math.min(devicePixelRatio || 1, 2);
+    const oran = Math.min(devicePixelRatio || 1, 2); // hâlâ kasarsa 1.5 yap
     const W = innerWidth, H = innerHeight;
     if (yt.width !== Math.round(W * oran) || yt.height !== Math.round(H * oran)) {
       yt.width = Math.round(W * oran); yt.height = Math.round(H * oran);
@@ -169,11 +171,11 @@
     }
     // 2) Tek yıldız büyürken şeffaflaşıp resimlere açılır
     else if (t < 2.25) {
-      const patla = sinirla((t - 1.7) / .3);
-      const buyukluk = boy * (1 + .45 * aralik(t, 1.54, 1.7)) * Math.pow(200, Math.pow(patla, 1.5));
+      const patla = sinirla((t - 1.7) / .4);
+      const buyukluk = boy * (1 + .45 * aralik(t, 1.54, 1.7)) * Math.pow(200, aralik(patla, 0, 1));
       const isik = aralik(t, 1.56, 1.76) * (1 - aralik(t, 2.0, 2.22));
-      pencere(cx, cy, buyukluk, isik, t >= 1.9, oran);
-      yildiz(cx, cy, buyukluk, "#fff", 1 - aralik(t, 1.8, 1.98));
+      pencere(cx, cy, buyukluk, isik, t >= 1.7, oran);
+      yildiz(cx, cy, buyukluk, "#fff", 1 - aralik(t, 1.7, 1.85));
     }
     // 3) Sonda yıldız pencere kapanır, küçük beyaz yıldız kalır
     else if (t >= 10.96 && t < 11.9) {
@@ -268,34 +270,38 @@
   }
 
   // ================= KAMERA =================
-  // Her resimde yavaşlar, geçişte hızlanır: [zaman, derinlik] noktaları
-  const L = 5.4 / (RESIM_SAYISI - 1.5);
-  const NOKTA = [[1.86, -.4]];
-  for (let i = 0; i < SON_KAT; i++)
-    NOKTA.push([2.15 + i * L, i - .1], [2.15 + (i + .5) * L, i + .2]);
-  NOKTA.push([8.35, SON_KAT + 1.25]);
-
-  const fark = NOKTA.slice(1).map((p, i) => (p[1] - NOKTA[i][1]) / (p[0] - NOKTA[i][0]));
-  const egim = NOKTA.map((_, i) => i === 0 ? fark[0]
-    : i === NOKTA.length - 1 ? 0 : 2 / (1 / fark[i - 1] + 1 / fark[i]));
-
+  // Sabit hızla ileri: yavaşlama / hızlanma / geri çekilme yok
+  // CAM_BASLA: yıldız büyümeye başladığı an kamera da ilerlemeye başlar
+  const CAM_BASLA = 1.7, CAM_BITIS = 8.35;
+  const CAM_ILK = -.4, CAM_SON = SON_KAT + 1.25;
   function kameraYeri(t) {
-    if (t <= NOKTA[0][0]) return NOKTA[0][1];
-    for (let i = 1; i < NOKTA.length; i++) {
-      const [x1, y1] = NOKTA[i];
-      if (t > x1) continue;
-      const [x0, y0] = NOKTA[i - 1], h = x1 - x0, k = (t - x0) / h, k2 = k * k, k3 = k2 * k;
-      return (2*k3 - 3*k2 + 1) * y0 + (k3 - 2*k2 + k) * h * egim[i - 1]
-           + (-2*k3 + 3*k2) * y1 + (k3 - k2) * h * egim[i];
+    const k = sinirla((t - CAM_BASLA) / (CAM_BITIS - CAM_BASLA));
+    return CAM_ILK + (CAM_SON - CAM_ILK) * k;
+  }
+
+  // 5. resim: kamera ilerledikçe büyür, S_X0'dan sonra yumuşakça yavaşlar (ani durma yok),
+  // sonra geri sarma başlayana kadar çok yavaş süzülmeye devam eder
+  const CAM_HIZ = (CAM_SON - CAM_ILK) / (CAM_BITIS - CAM_BASLA);
+  const S_X0 = -2;                  // yavaşlamanın başladığı derinlik (daha küçük = daha erken yavaşlar)
+  const S_XE = CAM_SON - SON_KAT;   // kameranın bittiği derinlik
+  const S_OLCEK = 1.25;             // kamera bittiğinde 5. resim kaç kat büyük olsun
+  const S_SUR = .06;                // bitişteki küçük süzülme hızı (0 = tam durur)
+  function sonResimOlcek(x, t) {    // x: kamera derinliği - SON_KAT, dönüş: log2 ölçek
+    const L = S_XE - S_X0, D = Math.log2(S_OLCEK) - S_X0;
+    let s = x;
+    if (x > S_X0) {
+      const k = sinirla((x - S_X0) / L), k2 = k * k, k3 = k2 * k;
+      s = S_X0 + (k3 - 2*k2 + k) * L + (k3 - k2) * L * S_SUR + (-2*k3 + 3*k2) * D;
     }
-    return NOKTA[NOKTA.length - 1][1];
+    return s + S_SUR * CAM_HIZ * (Math.min(Math.max(t, CAM_BITIS), GERI) - CAM_BITIS);
   }
 
   function sahneCiz(kamera, t) {
     const W = tuval.width, H = tuval.height;
     for (let i = SON_KAT; i >= 0; i--) {
       let olcek = Math.pow(2, kamera - i);
-      if (i === SON_KAT) olcek = Math.min(1, olcek) * (1 + .04 * aralik(t, 7.5, 10.2));
+      // son resim: sert fren yok, yumuşak eğriyle büyür ve yavaşlar
+      if (i === SON_KAT) olcek = Math.pow(2, sonResimOlcek(kamera - SON_KAT, t));
       const opaklik = i === SON_KAT ? 1 : 1 - aralik(olcek, 3, 4.5);
       if (olcek < .02 || opaklik <= 0) continue;
       const x = W * (1 - olcek) / 2, y = H * (1 - olcek) / 2;
@@ -316,10 +322,12 @@
     ctx.globalAlpha = 1;
   }
 
-  const GERI = 10.2, GERI_SON = 11.02;
-  // Geri sarma eğrisi [zaman, ilerleme]: videoda 10.4-10.5 arasında çok hızlı, sonra yavaşlıyor
+  // GERI: geri sarma başlangıcı. Ne kadar büyükse o kadar hızlı (bitiş 11.02 sabit)
+  const GERI = 10.45, GERI_SON = 11.02;
+  // Geri sarma eğrisi [zaman, ilerleme]: 10.4-10.5 arasında çok hızlı, sonra yavaşlıyor
   const GERI_EGRI = [[10.2, 0], [10.3, .03], [10.4, .12], [10.5, .43], [10.6, .52], [10.7, .62], [10.8, .76], [10.9, .88], [11.02, 1]];
   function geriIlerleme(t) {
+    t = 10.2 + sinirla((t - GERI) / (GERI_SON - GERI)) * .82; // eğriyi kısa süreye sıkıştır
     for (let i = 1; i < GERI_EGRI.length; i++) {
       const [a, x] = GERI_EGRI[i - 1], [b, y] = GERI_EGRI[i];
       if (t <= b) { const k = sinirla((t - a) / (b - a)); return x + (y - x) * (k * k * (3 - 2 * k) * .5 + k * .5); }
@@ -330,7 +338,7 @@
   function ucusCiz(t) {
     const W = tuval.width, H = tuval.height;
     ctx.clearRect(0, 0, W, H);
-    const acik = t >= 1.88 && t < 11.3;
+    const acik = t >= 1.7 && t < 11.3;
     tuval.style.opacity = acik ? 1 : 0;
     if (!acik) return;
 
@@ -340,12 +348,12 @@
       : kameraYeri(t);
     sahneCiz(kamera, t);
 
-    // hareket bulanıklığı: açılışta ve geri sarmada
+    // hareket bulanıklığı: açılışta ve sondaki geri sarmada (3 adım, daha hafif)
     const bulanik = geri > 0 ? aralik(geri, .05, .8) * 1.4 : 1 - aralik(t, 1.95, 2.2);
     if (bulanik > 0) {
       ctx.globalAlpha = .25;
-      for (let n = 1; n <= 6; n++) {
-        const m = 1 + n * .018 * bulanik;
+      for (let n = 1; n <= 3; n++) {
+        const m = 1 + n * .036 * bulanik;
         ctx.drawImage(tuval, W * (1 - m) / 2, H * (1 - m) / 2, W * m, H * m);
       }
       ctx.globalAlpha = 1;
@@ -356,16 +364,16 @@
     kose.addColorStop(0, "rgba(10,8,20,0)"); kose.addColorStop(1, "rgba(10,8,20,.55)");
     boya(kose, 1);
     boya("#fff", .5 * (t < 2.2 ? 1 - aralik(t, 1.95, 2.15) : 0));                       // açılış parlaması
-    boya("#ffc08a", .35 * aralik(t, 10.25, 10.45) * (1 - aralik(t, 10.7, 10.9)), "lighter"); // geri sarmada ışık patlaması
+    boya("#ffc08a", .35 * aralik(t, 10.45, 10.62) * (1 - aralik(t, 10.8, 10.95)), "lighter"); // final ışık patlaması
     boya("#8b3fe0", .9 * aralik(t, 10.86, 11.02), "color");                              // mora dönüş
     boya("#ff4fa0", .25 * aralik(t, 10.88, 11.04), "screen");
 
-    // kamera: açılışta yakından geri sekip, uçarken hafifçe salınır
-    const sek = Math.pow(1 - sinirla((t - 1.88) / .4), 3);
+    // kamera: uçarken hafifçe salınır (zoom sekmesi yok)
+    // tamamen sabit istersen: const salin = 0;
     const salin = aralik(t, 2.1, 2.7) * (1 - aralik(t, 6.8, 7.6));
     tuval.style.transform =
       `translate(${Math.sin(t * 1.7) * .7 * salin}%, ${Math.cos(t * 1.3) * .6 * salin}%) ` +
-      `rotate(${Math.sin(t * 1.1) * .35 * salin}deg) scale(${(1 + .9 * sek) * (1 + .03 * salin)})`;
+      `rotate(${Math.sin(t * 1.1) * .35 * salin}deg)`;
   }
 
   // ================= LOGO =================
