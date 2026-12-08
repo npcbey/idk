@@ -125,7 +125,7 @@
 <script>
   // ===== BURADAN DEĞİŞTİR =====
   const LOGO_YAZI = "NPC";         // finalde görünecek yazı
-  const RESIM_SAYISI = 5;          // resim1 (en önde) ... resim5 (en arkada, finalde görünür)
+  const RESIM_SAYISI = 4;          // resim1 (en önde) ... resim4 (en arkada, finalde görünür)
   // resimN.jpg : ortası otomatik oyulur, arkadaki resim içinden görünür
   // resimN.png : şeffaf PNG koyarsan kendi boşlukları kullanılır
   // ============================
@@ -353,12 +353,12 @@
     return CAM_ILK + (CAM_SON - CAM_ILK) * ilerleme;
   }
 
-  // 5. resim: kamera ilerledikçe büyür, S_X0'dan sonra yumuşakça yavaşlar (ani durma yok),
+  // Son resim: kamera ilerledikçe büyür, S_X0'dan sonra yumuşakça yavaşlar (ani durma yok),
   // sonra geri sarma başlayana kadar çok yavaş süzülmeye devam eder
   const CAM_HIZ = (CAM_SON - CAM_ILK) / (CAM_BITIS - CAM_BASLA);
   const S_X0 = -2;                  // yavaşlamanın başladığı derinlik (daha küçük = daha erken yavaşlar)
   const S_XE = CAM_SON - SON_KAT;   // kameranın bittiği derinlik
-  const S_OLCEK = 1.25;             // kamera bittiğinde 5. resim kaç kat büyük olsun
+  const S_OLCEK = 1.25;             // kamera bittiğinde son resim kaç kat büyük olsun
   const S_SUR = .06;                // bitişteki küçük süzülme hızı (0 = tam durur)
   function sonResimOlcek(x, t) {    // x: kamera derinliği - SON_KAT, dönüş: log2 ölçek
     const L = S_XE - S_X0, D = Math.log2(S_OLCEK) - S_X0;
@@ -370,7 +370,7 @@
     return s + S_SUR * CAM_HIZ * (Math.min(Math.max(t, CAM_BITIS), GERI) - CAM_BITIS);
   }
 
-  function sahneCiz(kamera, t) {
+  function sahneCiz(kamera, t, hareketBulanik = 0) {
     const W = tuval.width, H = tuval.height;
     for (let i = SON_KAT; i >= 0; i--) {
       let olcek = Math.pow(2, kamera - i);
@@ -380,7 +380,22 @@
       if (olcek < .02 || opaklik <= 0) continue;
       const x = W * (1 - olcek) / 2, y = H * (1 - olcek) / 2;
       const b = i === SON_KAT ? 0 : aralik(olcek, 1.25, 2.4); // alan derinliği
-      if (b < 1) { ctx.globalAlpha = opaklik * Math.min(1, 2 * (1 - b)); ctx.drawImage(katmanlar[i], x, y, W * olcek, H * olcek); }
+      // Hareket bulanıklığını yalnızca uzaktaki/küçük görünen katmanlara uygula.
+      // Yakın plan katmanlar net kalır.
+      const uzaklikPayi = 1 - aralik(olcek, .72, 1.35);
+      const katmanHareketBulanigi = hareketBulanik * uzaklikPayi;
+      if (b < 1) {
+        const netAlpha = opaklik * Math.min(1, 2 * (1 - b));
+        ctx.globalAlpha = netAlpha;
+        ctx.drawImage(katmanlar[i], x, y, W * olcek, H * olcek);
+        if (katmanHareketBulanigi > .001) {
+          for (let n = 1; n <= 2; n++) {
+            const m = 1 + n * .018 * katmanHareketBulanigi;
+            ctx.globalAlpha = netAlpha * (.12 * katmanHareketBulanigi);
+            ctx.drawImage(katmanlar[i], W * (1 - olcek * m) / 2, H * (1 - olcek * m) / 2, W * olcek * m, H * olcek * m);
+          }
+        }
+      }
       if (b > 0) { ctx.globalAlpha = opaklik * Math.min(1, 2 * b); ctx.drawImage(bulaniklar[i], x, y, W * olcek, H * olcek); }
     }
     ctx.globalAlpha = 1;
@@ -397,7 +412,7 @@
   }
 
   // Kamera dönüşü: daha uzun bir hazırlık, akıcı hızlanma ve yumuşak iniş.
-  const GERI = 9.95, GERI_SON = 11.02;
+  const GERI = 9.35, GERI_SON = 11.02;
   function geriIlerleme(t) {
     const k = sinirla((t - GERI) / (GERI_SON - GERI));
     // Smootherstep: başlangıçta ve bitişte hız sıfıra yaklaşır; ortada akıcı biçimde hızlanır.
@@ -423,31 +438,20 @@
   function ucusCiz(t) {
     const W = tuval.width, H = tuval.height;
     ctx.clearRect(0, 0, W, H);
-    const acik = t >= 1.7 && t < 11.3;
+    // Tuval, kapanış yıldızıyla aynı zamanlamada (KAYMA dahil) kapanır
+    const acik = t >= 1.7 && t + KAYMA < 11.3;
     tuval.style.opacity = acik ? 1 : 0;
     if (!acik) return;
 
     const geri = sinirla((t - GERI) / (GERI_SON - GERI));
     const kamera = geri > 0 ? kameraGeri(t) : kameraYeri(t);
-    sahneCiz(kamera, t);
-
-    // İleri uçuşta hafifçe oluşan, yolculuğun ortasında belirginleşip hedefte sönen bulanıklık.
-    // Geri dönüşteki bulanıklık ayrı tutulur.
+    // Hareket bulanıklığı artık tüm ekranı değil, yalnızca uzaktaki resim katmanlarını etkiler.
     const ileri = sinirla((t - CAM_BASLA) / (CAM_BITIS - CAM_BASLA));
-    // Kamera 5. resme yaklaşırken hareket bulanıklığı, resim belirginleşene
-    // kadar kademeli olarak azalır ve 5. resimde tamamen kapanır.
-    const besinciResmeGelis = aralik(kamera, SON_KAT - 1.35, SON_KAT - .05);
-    const ileriBulanik = aralik(ileri, .02, .24) * (1 - besinciResmeGelis);
+    const hedefeGelis = aralik(kamera, SON_KAT - 1.35, SON_KAT - .05);
+    const ileriBulanik = aralik(ileri, .02, .24) * (1 - hedefeGelis);
     const geriBulanik = aralik(geri, .04, .42) * (1 - aralik(geri, .72, .98));
     const bulanik = geri > 0 ? geriBulanik * .9 : ileriBulanik * .48;
-    if (bulanik > 0) {
-      ctx.globalAlpha = .25;
-      for (let n = 1; n <= 3; n++) {
-        const m = 1 + n * .036 * bulanik;
-        ctx.drawImage(tuval, W * (1 - m) / 2, H * (1 - m) / 2, W * m, H * m);
-      }
-      ctx.globalAlpha = 1;
-    }
+    sahneCiz(kamera, t, bulanik);
 
     // renk efektleri
     const kose = ctx.createRadialGradient(W / 2, H / 2, H * .3, W / 2, H / 2, Math.hypot(W, H) / 2);
