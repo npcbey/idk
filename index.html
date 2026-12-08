@@ -15,10 +15,21 @@
   #yildizTuval { pointer-events: none; }
   .orta { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
 
+  /* Yuvarlak köşeli kare logo: harf(ler) + sağ altta içi boş yıldız */
   #logo {
-    width: clamp(90px, 11vw, 150px); aspect-ratio: 1; border-radius: 50%; opacity: 0;
-    border: 2px solid #fff; display: flex; align-items: center; justify-content: center;
-    font: italic 900 clamp(36px, 4.6vw, 62px) "Arial Black", Arial, sans-serif;
+    position: relative; container-type: inline-size;
+    width: clamp(96px, 10.3vw, 150px); aspect-ratio: 1; opacity: 0;
+    border-radius: 22%; border: 2px solid #fff; background: #181a26;
+  }
+  #logo span {
+    position: absolute; left: 50%; top: 43%; transform: translate(-57%, -55%);
+    font: italic 900 56cqw/1 "Arial Black", Arial, sans-serif; letter-spacing: -.04em;
+    white-space: nowrap; color: #fff;
+  }
+  #logo.cok span { font-size: 36cqw; transform: translate(-54%, -58%); }
+  #logo svg {
+    position: absolute; width: 36%; right: 11%; bottom: 9%; overflow: visible;
+    fill: none; stroke-width: 1.7; stroke-linejoin: round;
   }
 
   #gec {
@@ -38,7 +49,7 @@
 <section id="intro">
   <canvas id="tuval"></canvas>
   <canvas id="yildizTuval"></canvas>
-  <div class="orta"><div id="logo"><span></span></div></div>
+  <div class="orta"><div id="logo"><span></span><svg viewBox="0 0 24 24"><path id="logoYildiz" d="M12 1l2.7 8.2h8.6l-7 5.1 2.7 8.2-7-5.1-7 5.1 2.7-8.2-7-5.1h8.6z"/></svg></div></div>
   <button id="gec">GEÇ ▶</button>
 </section>
 
@@ -50,7 +61,7 @@
 
 <script>
   // ===== BURADAN DEĞİŞTİR =====
-  const LOGO_YAZI = "AB";          // logodaki harflerin
+  const LOGO_YAZI = "R";           // logodaki harf(ler) (1 veya 2 harf en iyisi)
   const RESIM_SAYISI = 5;          // resim1 (en önde) ... resim5 (en arkada, finalde görünür)
   // resimN.jpg : ortası otomatik oyulur, arkadaki resim içinden görünür
   // resimN.png : şeffaf PNG koyarsan kendi boşlukları kullanılır
@@ -62,8 +73,9 @@
   const YILDIZ = "M12 1l2.7 8.2h8.6l-7 5.1 2.7 8.2-7-5.1-7 5.1 2.7-8.2-7-5.1h8.6z";
   const RENKLER = ["#ffb066", "#ff8a8a", "#ff6fb5", "#f857d6", "#e445ee", "#c83cff"];
   const SON_KAT = RESIM_SAYISI - 1;
-  const logo = $("logo");
+  const logo = $("logo"), logoYildiz = $("logoYildiz").parentNode;
   logo.firstChild.textContent = LOGO_YAZI;
+  if (LOGO_YAZI.length > 1) logo.classList.add("cok");
 
   const tuval = $("tuval"), ctx = tuval.getContext("2d");
   const yt = $("yildizTuval"), y2 = yt.getContext("2d");
@@ -116,7 +128,7 @@
   }
 
   // Kapanış yıldızının boyut eğrisi [zaman, kat]
-  const KAPANIS = [[10.86, 160], [11.0, 35], [11.1, 7.5], [11.2, 2.7], [11.32, .9], [11.5, .7]];
+  const KAPANIS = [[10.96, 300], [11.0, 100], [11.1, 21], [11.2, 11.3], [11.3, 2.5], [11.4, .85], [11.5, .65]];
   function kapanisBoyu(t) {
     for (let i = 1; i < KAPANIS.length; i++) {
       const [a, x] = KAPANIS[i - 1], [b, y] = KAPANIS[i];
@@ -137,9 +149,9 @@
     const boy = Math.max(22, W * .031), ara = boy * 1.4;
 
     // 1) Altı yıldız belirir, beyazlaşır, hızla birleşir
-    if (t < 1.62) {
+    if (t < 1.54) {
       const beyaz = aralik(t, .6, 1);
-      const kalan = z => 1 - aralik(z, 1.38, 1.62); // 1: ayrı, 0: birleşmiş
+      const kalan = z => 1 - aralik(z, 1.3, 1.54); // 1: ayrı, 0: birleşmiş
       for (let i = 0; i < 6; i++) {
         const gorun = aralik(t, .15 + i * .04, .4 + i * .04);
         const renk = `color-mix(in srgb, #fff ${beyaz * 100}%, ${RENKLER[i]})`;
@@ -156,21 +168,21 @@
       y2.shadowBlur = 0;
     }
     // 2) Tek yıldız büyürken şeffaflaşıp resimlere açılır
-    else if (t < 2.32) {
-      const patla = sinirla((t - 1.76) / .5);
-      const buyukluk = boy * (1 + .45 * aralik(t, 1.62, 1.8)) * Math.pow(150, Math.pow(patla, 1.7));
-      const isik = aralik(t, 1.62, 1.82) * (1 - aralik(t, 2.14, 2.32));
-      pencere(cx, cy, buyukluk, isik, t >= 1.76, oran);
-      yildiz(cx, cy, buyukluk, "#fff", 1 - aralik(t, 1.74, 1.98));
+    else if (t < 2.25) {
+      const patla = sinirla((t - 1.7) / .3);
+      const buyukluk = boy * (1 + .45 * aralik(t, 1.54, 1.7)) * Math.pow(200, Math.pow(patla, 1.5));
+      const isik = aralik(t, 1.56, 1.76) * (1 - aralik(t, 2.0, 2.22));
+      pencere(cx, cy, buyukluk, isik, t >= 1.9, oran);
+      yildiz(cx, cy, buyukluk, "#fff", 1 - aralik(t, 1.8, 1.98));
     }
     // 3) Sonda yıldız pencere kapanır, küçük beyaz yıldız kalır
-    else if (t >= 10.86 && t < 11.85) {
+    else if (t >= 10.96 && t < 11.9) {
       const buyukluk = boy * kapanisBoyu(t);
-      const isik = aralik(t, 10.86, 10.94) * (1 - aralik(t, 11.1, 11.3));
+      const isik = aralik(t, 10.96, 11.04) * (1 - aralik(t, 11.2, 11.38));
       pencere(cx, cy, buyukluk, isik, true, oran);
-      if (t > 11.02) { // pencerenin içi kararır
-        yildiz(cx, cy, buyukluk, "#1d1f2b", aralik(t, 11.02, 11.18));
-        yildiz(cx, cy, buyukluk, "#fff", aralik(t, 11.16, 11.38) * (1 - aralik(t, 11.62, 11.82)));
+      if (t > 11.08) { // pencerenin içi kararır
+        yildiz(cx, cy, buyukluk, "#1d1f2b", aralik(t, 11.08, 11.28));
+        yildiz(cx, cy, buyukluk, "#fff", aralik(t, 11.24, 11.42) * (1 - aralik(t, 11.66, 11.86)));
       }
     }
   }
@@ -258,7 +270,7 @@
   // ================= KAMERA =================
   // Her resimde yavaşlar, geçişte hızlanır: [zaman, derinlik] noktaları
   const L = 5.4 / (RESIM_SAYISI - 1.5);
-  const NOKTA = [[1.76, -.4]];
+  const NOKTA = [[1.86, -.4]];
   for (let i = 0; i < SON_KAT; i++)
     NOKTA.push([2.15 + i * L, i - .1], [2.15 + (i + .5) * L, i + .2]);
   NOKTA.push([8.35, SON_KAT + 1.25]);
@@ -305,22 +317,31 @@
   }
 
   const GERI = 10.2, GERI_SON = 11.02;
+  // Geri sarma eğrisi [zaman, ilerleme]: videoda 10.4-10.5 arasında çok hızlı, sonra yavaşlıyor
+  const GERI_EGRI = [[10.2, 0], [10.3, .03], [10.4, .12], [10.5, .43], [10.6, .52], [10.7, .62], [10.8, .76], [10.9, .88], [11.02, 1]];
+  function geriIlerleme(t) {
+    for (let i = 1; i < GERI_EGRI.length; i++) {
+      const [a, x] = GERI_EGRI[i - 1], [b, y] = GERI_EGRI[i];
+      if (t <= b) { const k = sinirla((t - a) / (b - a)); return x + (y - x) * (k * k * (3 - 2 * k) * .5 + k * .5); }
+    }
+    return 1;
+  }
 
   function ucusCiz(t) {
     const W = tuval.width, H = tuval.height;
     ctx.clearRect(0, 0, W, H);
-    const acik = t >= 1.76 && t < 11.2;
+    const acik = t >= 1.88 && t < 11.3;
     tuval.style.opacity = acik ? 1 : 0;
     if (!acik) return;
 
     const geri = sinirla((t - GERI) / (GERI_SON - GERI));
     const kamera = geri > 0
-      ? kameraYeri(8.35) - (kameraYeri(8.35) + .1) * Math.pow(geri, 1.7)
+      ? kameraYeri(8.35) - (kameraYeri(8.35) + .1) * geriIlerleme(t)
       : kameraYeri(t);
     sahneCiz(kamera, t);
 
     // hareket bulanıklığı: açılışta ve geri sarmada
-    const bulanik = geri > 0 ? aralik(geri, .05, .8) * 1.4 : 1 - aralik(t, 1.85, 2.2);
+    const bulanik = geri > 0 ? aralik(geri, .05, .8) * 1.4 : 1 - aralik(t, 1.95, 2.2);
     if (bulanik > 0) {
       ctx.globalAlpha = .25;
       for (let n = 1; n <= 6; n++) {
@@ -334,13 +355,13 @@
     const kose = ctx.createRadialGradient(W / 2, H / 2, H * .3, W / 2, H / 2, Math.hypot(W, H) / 2);
     kose.addColorStop(0, "rgba(10,8,20,0)"); kose.addColorStop(1, "rgba(10,8,20,.55)");
     boya(kose, 1);
-    boya("#fff", .5 * (t < 2.2 ? 1 - aralik(t, 1.85, 2.15) : 0));                       // açılış parlaması
+    boya("#fff", .5 * (t < 2.2 ? 1 - aralik(t, 1.95, 2.15) : 0));                       // açılış parlaması
     boya("#ffc08a", .35 * aralik(t, 10.25, 10.45) * (1 - aralik(t, 10.7, 10.9)), "lighter"); // geri sarmada ışık patlaması
-    boya("#8b3fe0", .9 * aralik(t, 10.72, 10.96), "color");                              // mora dönüş
-    boya("#ff4fa0", .25 * aralik(t, 10.75, 10.98), "screen");
+    boya("#8b3fe0", .9 * aralik(t, 10.86, 11.02), "color");                              // mora dönüş
+    boya("#ff4fa0", .25 * aralik(t, 10.88, 11.04), "screen");
 
     // kamera: açılışta yakından geri sekip, uçarken hafifçe salınır
-    const sek = Math.pow(1 - sinirla((t - 1.76) / .42), 3);
+    const sek = Math.pow(1 - sinirla((t - 1.88) / .4), 3);
     const salin = aralik(t, 2.1, 2.7) * (1 - aralik(t, 6.8, 7.6));
     tuval.style.transform =
       `translate(${Math.sin(t * 1.7) * .7 * salin}%, ${Math.cos(t * 1.3) * .6 * salin}%) ` +
@@ -350,18 +371,28 @@
   // ================= LOGO =================
   function logoCiz(t) {
     const ciz = aralik(t, 11.45, 11.85);            // yukarıdan aşağı çizilir
-    const parlama = 1 - aralik(t, 12.35, 13.1);
+    const p = 1 - aralik(t, 12.1, 13.0);            // neon parlaması söner
+    const ic = aralik(t, 11.65, 11.95);             // harf ve yıldız belirir
     logo.style.opacity = ciz > 0 ? 1 : 0;
     logo.style.clipPath = ciz < 1 ? `inset(-60px -60px ${100 - ciz * 100}% -60px)` : "none";
     logo.style.transform = `scale(${.94 + .06 * aralik(t, 11.45, 12.1)})`;
-    logo.firstChild.style.opacity = aralik(t, 11.65, 11.95);
+    // çerçeve: parlarken pembeye kayar, sonra saf beyaz
+    logo.style.borderColor = `color-mix(in srgb, #ffd9f5 ${p * 100}%, #fff)`;
     logo.style.boxShadow =
-      `0 -4px ${22 * parlama}px rgba(255,165,60,${parlama}), 0 5px ${30 * parlama}px rgba(235,50,220,${parlama}), ` +
-      `inset 0 0 ${12 * parlama}px rgba(255,90,200,${.6 * parlama})`;
+      `0 -4px ${26 * p}px rgba(255,170,50,${p}), 0 5px ${32 * p}px rgba(240,50,220,${p}), ` +
+      `0 0 ${10 * p}px rgba(255,120,210,${.5 * p}), inset 0 0 ${12 * p}px rgba(255,90,200,${.45 * p})`;
+    // harf: üstte sıcak sarı ışık
+    const harf = logo.firstChild.style;
+    harf.opacity = ic;
+    harf.textShadow = `0 -2px ${12 * p}px rgba(255,170,50,${p}), 0 0 ${8 * p}px rgba(255,120,210,${.7 * p})`;
+    // yıldız: parlarken magenta, sonra beyaz çizgi
+    logoYildiz.style.opacity = ic;
+    logoYildiz.style.stroke = `color-mix(in srgb, #ff4fe0 ${p * 100}%, #fff)`;
+    logoYildiz.style.filter = `drop-shadow(0 0 ${6 * p}px rgba(255,79,224,${p}))`;
   }
 
   // ================= OYNATICI =================
-  const SON = 14.3;
+  const SON = 15.2;
   function kare(t) { yildizCiz(t); ucusCiz(t); logoCiz(t); }
 
   let bitti = false, baslangic = null;
