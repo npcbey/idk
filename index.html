@@ -34,6 +34,13 @@
     white-space: nowrap; color: #fff;
   }
 
+  /* Açılışta yıldızların altında görünen küçük not */
+  #not {
+    position: absolute; left: 0; right: 0; bottom: 64px; padding: 0 20px;
+    text-align: center; font-size: 13px; letter-spacing: 1.5px;
+    color: rgba(255,255,255,.32); opacity: 0; pointer-events: none;
+  }
+
   #gec {
     position: absolute; right: 20px; bottom: 20px; padding: 0 0 7px; cursor: pointer;
     color: #fff; background: transparent; border: 0; border-radius: 0;
@@ -110,6 +117,7 @@
   <canvas id="tuval"></canvas>
   <canvas id="yildizTuval"></canvas>
   <div class="orta"><div id="logo"><span></span></div></div>
+  <div id="not">This site is not a GTA game</div>
   <button id="gec">Skip</button>
 </section>
 
@@ -496,6 +504,8 @@
   const SON = 13.4;
   function kare(t) {
     yildizCiz(t); ucusCiz(t); logoCiz(t + KAYMA);
+    // Not: yıldızlarla birlikte belirir, resimler açılırken söner
+    $("not").style.opacity = aralik(t, .15, 1.4) * (1 - aralik(t, 1.7, 2.2));
     // Kamera geri dönüşe geçtiğinde Skip düğmesi kaybolur.
     if (t >= GERI) $("gec").classList.add("gizli");
   }
