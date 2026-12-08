@@ -367,7 +367,13 @@
       const k = sinirla((x - S_X0) / L), k2 = k * k, k3 = k2 * k;
       s = S_X0 + (k3 - 2*k2 + k) * L + (k3 - k2) * L * S_SUR + (-2*k3 + 3*k2) * D;
     }
-    return s + S_SUR * CAM_HIZ * (Math.min(Math.max(t, CAM_BITIS), GERI) - CAM_BITIS);
+    // süzülme, kamera frenlerken yavaşça devreye girer (durup tekrar başlama olmaz)
+    const frenT = CAM_BASLA + .78 * (CAM_BITIS - CAM_BASLA); // .78 = frenBaslangici
+    const sure = CAM_BITIS - frenT;
+    const z = Math.min(t, GERI);
+    const u = sinirla((z - frenT) / sure);
+    const suzulme = sure * u * u / 2 + Math.max(0, z - CAM_BITIS);
+    return s + S_SUR * CAM_HIZ * suzulme;
   }
 
   function sahneCiz(kamera, t, hareketBulanik = 0) {
@@ -537,7 +543,12 @@
     kare(t);
     if (t > SON) bitir(); else requestAnimationFrame(oynat);
   }
-  Promise.all(yuklemeler).then(() => {
+  // Intro; sayfanın tamamı, yazı tipleri ve resimler yüklenmeden başlamaz
+  const sayfaYuklendi = new Promise(coz => {
+    if (document.readyState === "complete") coz();
+    else addEventListener("load", coz, { once: true });
+  });
+  Promise.all([...yuklemeler, sayfaYuklendi, document.fonts.ready]).then(() => {
     katmanlariKur();
     addEventListener("resize", katmanlariKur);
     requestAnimationFrame(oynat);
