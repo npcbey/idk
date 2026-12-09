@@ -1,0 +1,45 @@
+/* Scroll hint shown after the intro */
+#scroll-hint {
+  position: fixed;
+  left: 50%;
+  bottom: max(22px, env(safe-area-inset-bottom));
+  z-index: 5;
+  width: min(280px, 72vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  color: rgba(255,255,255,.78);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, 12px);
+  transition: opacity .7s ease, transform .7s ease, visibility .7s;
+}
+#scroll-hint.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+.scroll-hint__line {
+  width: 100%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.62) 18%, rgba(255,255,255,.62) 82%, transparent);
+  box-shadow: 0 0 12px rgba(210,170,255,.22);
+}
+.scroll-hint__arrow {
+  width: 14px;
+  height: 14px;
+  margin-top: -1px;
+  border-right: 1.5px solid rgba(255,255,255,.82);
+  border-bottom: 1.5px solid rgba(255,255,255,.82);
+  transform: rotate(45deg);
+  animation: scroll-arrow 1.5s ease-in-out infinite;
+}
+@keyframes scroll-arrow {
+  0%, 100% { transform: translateY(-2px) rotate(45deg); opacity: .55; }
+  50%      { transform: translateY(4px) rotate(45deg);  opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scroll-hint__arrow { animation: none; }
+}

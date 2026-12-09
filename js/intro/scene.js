@@ -1,0 +1,123 @@
+/* The flying-through-images scene (main canvas). */
+import {
+  IMAGE_COUNT, LAST_LAYER, IS_MOBILE, SCENE_OPEN, SCENE_CLOSE,
+  CAM_START, CAM_END, RETURN_START, RETURN_END, CAMERA_SHAKE,
+} from "../config.js";
+import { clamp01, smoothstep } from "../utils.js";
+import { loadImages, renderLayer } from "./layers.js";
+import {
+  getCameraPosition, getLastLayerScale, TIME_SHIFT,
+} from "./camera.js";
+
+export function createSceneRenderer(canvas) {
+  const ctx = canvas.getContext("2d");
+  let images = [];
+  const layers = [], blurred = [];
+
+  const load = async () => { images = await loadImages(); };
+
+  // On phones dpr can be 3: 8 large canvases at that resolution would kill memory and smoothness,
+  // so both dpr and the total pixel count are capped on phones.
+  function getResolutionScale() {
+    let scale = Math.min(devicePixelRatio || 1, 1920 / innerWidth);
+    if (IS_MOBILE) {
+      scale = Math.min(scale, 1.5, Math.sqrt(1.6e6 / (innerWidth * innerHeight)));
+      scale = Math.max(scale, .75);
+    }
+    return scale;
+  }
+
+  function build() {
+    const scale = getResolutionScale();
+    const W = canvas.width = Math.round(innerWidth * scale);
+    const H = canvas.height = Math.round(innerHeight * scale);
+    for (let i = 0; i < IMAGE_COUNT; i++) {
+      if (!layers[i]) layers[i] = document.createElement("canvas");
+      blurred[i] = renderLayer(layers[i], images[i], i, W, H);
+    }
+  }
+
+  function drawScene(camera, t, motionBlur = 0) {
+    const W = canvas.width, H = canvas.height;
+    for (let i = LAST_LAYER; i >= 0; i--) {
+      let scale = Math.pow(2, camera - i);
+      // last image: no hard stop, grows and slows along a smooth curve
+      if (i === LAST_LAYER) scale = Math.pow(2, getLastLayerScale(camera - LAST_LAYER, t));
+      const alpha = i === LAST_LAYER ? 1 : 1 - smoothstep(scale, 3, 4.5);
+      if (scale < .02 || alpha <= 0) continue;
+
+      const x = W * (1 - scale) / 2, y = H * (1 - scale) / 2;
+      const depthBlur = i === LAST_LAYER ? 0 : smoothstep(scale, 1.25, 2.4); // depth of field
+
+      // Motion blur only on far / small layers; close layers stay sharp.
+      const farShare = 1 - smoothstep(scale, .72, 1.35);
+      const layerMotionBlur = motionBlur * farShare;
+
+      if (depthBlur < 1) {
+        const sharpAlpha = alpha * Math.min(1, 2 * (1 - depthBlur));
+        ctx.globalAlpha = sharpAlpha;
+        ctx.drawImage(layers[i], x, y, W * scale, H * scale);
+        if (layerMotionBlur > .001) {
+          for (let n = 1; n <= 2; n++) {
+            const m = 1 + n * .018 * layerMotionBlur;
+            ctx.globalAlpha = sharpAlpha * (.12 * layerMotionBlur);
+            ctx.drawImage(layers[i], W * (1 - scale * m) / 2, H * (1 - scale * m) / 2, W * scale * m, H * scale * m);
+          }
+        }
+      }
+      if (depthBlur > 0) {
+        ctx.globalAlpha = alpha * Math.min(1, 2 * depthBlur);
+        ctx.drawImage(blurred[i], x, y, W * scale, H * scale);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function paint(color, alpha, mode = "source-over") {
+    if (alpha <= 0) return;
+    ctx.globalCompositeOperation = mode;
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 1;
+  }
+
+  function render(t) {
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+
+    // Canvas closes at the same time as the closing star (TIME_SHIFT included)
+    const open = t >= SCENE_OPEN && t + TIME_SHIFT < SCENE_CLOSE;
+    canvas.style.opacity = open ? 1 : 0;
+    if (!open) return;
+
+    const returning = clamp01((t - RETURN_START) / (RETURN_END - RETURN_START));
+    const camera = getCameraPosition(t);
+
+    // Motion blur affects only far image layers, not the whole screen.
+    const forward = clamp01((t - CAM_START) / (CAM_END - CAM_START));
+    const arriving = smoothstep(camera, LAST_LAYER - 1.35, LAST_LAYER - .05);
+    const forwardBlur = smoothstep(forward, .02, .24) * (1 - arriving);
+    const returnBlur = smoothstep(returning, .04, .42) * (1 - smoothstep(returning, .72, .98));
+    const blur = returning > 0 ? returnBlur * .9 : forwardBlur * .48;
+    drawScene(camera, t, blur);
+
+    // Color effects
+    const vignette = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .3, W / 2, H / 2, Math.hypot(W, H) / 2);
+    vignette.addColorStop(0, "rgba(10,8,20,0)");
+    vignette.addColorStop(1, "rgba(10,8,20,.55)");
+    paint(vignette, 1);
+    paint("#fff", .5 * (t < 2.2 ? 1 - smoothstep(t, 1.95, 2.15) : 0));                              // opening flash
+    paint("#ffc08a", .35 * smoothstep(t, 10.45, 10.62) * (1 - smoothstep(t, 10.8, 10.95)), "lighter"); // final light burst
+    paint("#8b3fe0", .9 * smoothstep(t, 10.86, 11.02), "color");                                    // turn purple
+    paint("#ff4fa0", .25 * smoothstep(t, 10.88, 11.04), "screen");
+
+    // Camera shake (disabled while CAMERA_SHAKE = 0)
+    canvas.style.transform =
+      `translate(${Math.sin(t * 1.7) * .7 * CAMERA_SHAKE}%, ${Math.cos(t * 1.3) * .6 * CAMERA_SHAKE}%) ` +
+      `rotate(${Math.sin(t * 1.1) * .35 * CAMERA_SHAKE}deg)`;
+  }
+
+  return { load, build, render };
+}
