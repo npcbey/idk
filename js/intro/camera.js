@@ -1,56 +1,24 @@
 /* Camera path and timing helpers for the intro. */
 import {
-  CAM_START, CAM_END, CAM_FROM, CAM_TO, CAM_SPEED, CAMERA_ACCEL,
+  CAM_START, CAM_END, CAM_FROM, CAM_TO, CAM_SPEED,
   RETURN_START, RETURN_END, FIRST_IMAGE_SCALE,
   CLOSING_STAR_START, LAST_LAYER,
 } from "../config.js";
 import { clamp01 } from "../utils.js";
 
-// Forward flight: starts from a standstill and eases into cruise speed (right after the star
-// opens), cruises, then brakes in a controlled way near the target.
-const ACCEL_END = CAMERA_ACCEL;   // flight share (0..1) where the speed-up ends
-const BRAKE_START = .78;          // flight share where braking starts
-// Cruise speed so that the whole flight covers exactly CAM_FROM..CAM_TO
-const CRUISE = 2 / (1 + BRAKE_START - ACCEL_END);
-
-const flightShare = t => clamp01((t - CAM_START) / (CAM_END - CAM_START));
+// Forward flight: constant speed from the start, brakes in a controlled way near the target.
+const BRAKE_START = .78;
 
 export function getForwardPosition(t) {
-  const k = flightShare(t);
-  const a = ACCEL_END, b = BRAKE_START;
-  let progress;
-  if (k < a) {                                     // speed-up: smoothstep velocity
-    const x = k / a;
-    progress = CRUISE * a * (x * x * x - x * x * x * x / 2);
-  } else if (k <= b) {                             // cruise
-    progress = CRUISE * (a / 2 + (k - a));
-  } else {                                         // brake: velocity falls linearly to zero
-    const u = (k - b) / (1 - b);
-    progress = CRUISE * (a / 2 + (b - a) + (1 - b) * (u - .5 * u * u));
+  const k = clamp01((t - CAM_START) / (CAM_END - CAM_START));
+  const speedFactor = 1 / ((1 + BRAKE_START) / 2);
+  let progress = k * speedFactor;
+  if (k > BRAKE_START) {
+    const u = (k - BRAKE_START) / (1 - BRAKE_START);
+    progress = BRAKE_START * speedFactor +
+      speedFactor * (1 - BRAKE_START) * (u - .5 * u * u);
   }
   return CAM_FROM + (CAM_TO - CAM_FROM) * progress;
-}
-
-/** Forward flight speed, 0 = standing, 1 = cruise. Used for motion blur and sway. */
-export function getForwardSpeed(t) {
-  const k = flightShare(t);
-  if (k < ACCEL_END) {
-    const x = k / ACCEL_END;
-    return x * x * (3 - 2 * x);
-  }
-  return k <= BRAKE_START ? 1 : 1 - (k - BRAKE_START) / (1 - BRAKE_START);
-}
-
-// Gentle hand-held feel: slow drift and roll that grow with speed and die out when the camera stops.
-// x / y are fractions of the screen at layer scale 1, roll is in degrees.
-const SWAY_X = .014, SWAY_Y = .009, SWAY_ROLL = .4;
-export function getSway(t, amount) {
-  const e = t < RETURN_START ? getForwardSpeed(t) * amount : 0;
-  return {
-    x: Math.sin(t * .85) * SWAY_X * e,
-    y: Math.sin(t * 1.25 + 1.3) * SWAY_Y * e,
-    roll: Math.sin(t * .6 + .5) * SWAY_ROLL * e,
-  };
 }
 
 // Return flight: smootherstep, speed is ~0 at start and end.

@@ -1,12 +1,12 @@
 /* The flying-through-images scene (main canvas). */
 import {
   LAST_LAYER, IS_MOBILE, SCENE_OPEN, SCENE_CLOSE,
-  CAM_START, CAM_END, RETURN_START, RETURN_END, CAMERA_SHAKE, CAMERA_SWAY, VIDEO_START_SCALE, LAYER_FADE_START, LAYER_FADE_END,
+  CAM_START, CAM_END, RETURN_START, RETURN_END, CAMERA_SHAKE, VIDEO_START_SCALE, LAYER_FADE_START, LAYER_FADE_END,
 } from "../config.js";
 import { clamp01, smoothstep } from "../utils.js";
 import { loadLayers, renderLayer, paintVideoFrame, updateBlur, disposeLayers } from "./layers.js";
 import {
-  getCameraPosition, getLastLayerScale, getForwardSpeed, getSway, TIME_SHIFT,
+  getCameraPosition, getLastLayerScale, TIME_SHIFT,
 } from "./camera.js";
 
 export function createSceneRenderer(canvas) {
@@ -72,7 +72,7 @@ export function createSceneRenderer(canvas) {
     disposeLayers(entries);
   }
 
-  function drawScene(camera, t, motionBlur = 0, sway = { x: 0, y: 0 }) {
+  function drawScene(camera, t, motionBlur = 0) {
     const W = canvas.width, H = canvas.height;
     const lastLog = getLastLayerScale(camera - LAST_LAYER, t);
 
@@ -91,9 +91,7 @@ export function createSceneRenderer(canvas) {
       if (e.kind === "video") controlVideo(e, scale, visible);
       if (!visible) continue;
 
-      // Parallax: a sideways camera drift moves close layers more than far ones.
-      const dx = -sway.x * W * scale, dy = -sway.y * H * scale;
-      const x = W * (1 - scale) / 2 + dx, y = H * (1 - scale) / 2 + dy;
+      const x = W * (1 - scale) / 2, y = H * (1 - scale) / 2;
       const depthBlur = e.main === LAST_LAYER ? 0 : smoothstep(scale, 1.25, 2.4); // depth of field
       if (e.kind === "video") refreshVideo(e, depthBlur > 0);
 
@@ -109,7 +107,7 @@ export function createSceneRenderer(canvas) {
           for (let n = 1; n <= 2; n++) {
             const m = 1 + n * .018 * layerMotionBlur;
             ctx.globalAlpha = sharpAlpha * (.12 * layerMotionBlur);
-            ctx.drawImage(e.layer, W * (1 - scale * m) / 2 + dx, H * (1 - scale * m) / 2 + dy, W * scale * m, H * scale * m);
+            ctx.drawImage(e.layer, W * (1 - scale * m) / 2, H * (1 - scale * m) / 2, W * scale * m, H * scale * m);
           }
         }
       }
@@ -144,13 +142,12 @@ export function createSceneRenderer(canvas) {
     const camera = getCameraPosition(t);
 
     // Motion blur affects only far image layers, not the whole screen.
-    // The forward blur follows the real flight speed (none while standing, full at cruise).
+    const forward = clamp01((t - CAM_START) / (CAM_END - CAM_START));
     const arriving = smoothstep(camera, LAST_LAYER - 1.35, LAST_LAYER - .05);
-    const forwardBlur = getForwardSpeed(t) * (1 - arriving);
+    const forwardBlur = smoothstep(forward, .02, .24) * (1 - arriving);
     const returnBlur = smoothstep(returning, .04, .42) * (1 - smoothstep(returning, .72, .98));
     const blur = returning > 0 ? returnBlur * .9 : forwardBlur * .48;
-    const sway = getSway(t, CAMERA_SWAY);
-    drawScene(camera, t, blur, sway);
+    drawScene(camera, t, blur);
 
     // Color effects
     const vignette = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .3, W / 2, H / 2, Math.hypot(W, H) / 2);
@@ -163,11 +160,9 @@ export function createSceneRenderer(canvas) {
     paint("#ff4fa0", .25 * smoothstep(t, 10.88, 11.04), "screen");
 
     // Camera shake (disabled while CAMERA_SHAKE = 0)
-    // (slight extra zoom while swaying, so the rolled canvas never shows its corners)
     canvas.style.transform =
       `translate(${Math.sin(t * 1.7) * .7 * CAMERA_SHAKE}%, ${Math.cos(t * 1.3) * .6 * CAMERA_SHAKE}%) ` +
-      `rotate(${Math.sin(t * 1.1) * .35 * CAMERA_SHAKE + sway.roll}deg)` +
-      (CAMERA_SWAY > 0 ? " scale(1.012)" : "");
+      `rotate(${Math.sin(t * 1.1) * .35 * CAMERA_SHAKE}deg)`;
   }
 
   return { load, build, render, dispose };
