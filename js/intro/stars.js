@@ -38,7 +38,7 @@ export function createStarRenderer(canvas) {
     ctx.restore();
   }
 
-  // Star-shaped window: dark outside, glowing edge, shows the scene inside
+  // Star-shaped window: dark outside, shows the scene inside
   function drawWindow(cx, cy, size, glow, darkOutside, pixelRatio) {
     const W = innerWidth, H = innerHeight;
     if (darkOutside) {
@@ -47,25 +47,10 @@ export function createStarRenderer(canvas) {
       ctx.fillRect(0, 0, W, H);
     }
 
-    const radius = Math.min(size * 2.6, Math.max(W, H));
-    const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
-    halo.addColorStop(0, "rgba(255,90,170,.45)");
-    halo.addColorStop(.4, "rgba(170,50,230,.18)");
-    halo.addColorStop(1, "rgba(170,50,230,0)");
-    ctx.globalAlpha = glow;
-    ctx.fillStyle = halo;
-    ctx.fillRect(0, 0, W, H);
-
     const gradient = ctx.createLinearGradient(2, 6, 22, 18);
     gradient.addColorStop(0, "#ffb03d");
     gradient.addColorStop(.5, "#ff3d9a");
     gradient.addColorStop(1, "#a51cff");
-
-    // Rays fading outward (skipping steps for performance, more on phones)
-    const step = IS_MOBILE ? 4 : 3;
-    for (let n = 28; n >= 1; n -= step) {
-      drawStar(cx, cy, size * (1 + n * .045), gradient, .36 * (1 - n / 29) * glow);
-    }
 
     if (darkOutside) {
       ctx.globalCompositeOperation = "destination-out";
@@ -80,9 +65,6 @@ export function createStarRenderer(canvas) {
     ctx.translate(-12, -12.5);
     ctx.globalAlpha = glow;
     ctx.lineJoin = "round";
-    // Fade the expensive shadow out as the star grows (lighter on phones)
-    ctx.shadowColor = "#ff4fb8";
-    ctx.shadowBlur = (IS_MOBILE ? 16 : 28) * pixelRatio * (1 - smoothstep(size, W * .15, W * .6));
     ctx.strokeStyle = gradient;
     ctx.lineWidth = 6 / k;
     ctx.stroke(starShape);
@@ -115,19 +97,15 @@ export function createStarRenderer(canvas) {
         const color = mixWithWhite(STAR_COLORS[i], whiteness);
         const x = cx + (i - 2.5) * gap * spread(t);
         const trail = (i - 2.5) * gap * (spread(t - .05) - spread(t));
-        ctx.shadowColor = STAR_COLORS[i];
-        ctx.shadowBlur = (18 - 12 * whiteness) * pixelRatio;
         if (Math.abs(trail) < 1) {
           drawStar(x, cy, size, color, visible);
         } else {
-          ctx.shadowBlur = 0;
           const trailCount = IS_MOBILE ? 9 : 16;
           for (let n = 0; n < trailCount; n++) {
             drawStar(x + trail * n / (trailCount - 1), cy, size, color, .2);
           }
         }
       }
-      ctx.shadowBlur = 0;
     }
     // 2) The single star grows, turns transparent and opens onto the images
     else if (t < 2.25) {

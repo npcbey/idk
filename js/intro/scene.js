@@ -154,7 +154,6 @@ export function createSceneRenderer(canvas) {
     vignette.addColorStop(0, "rgba(10,8,20,0)");
     vignette.addColorStop(1, "rgba(10,8,20,.55)");
     paint(vignette, 1);
-    paint("#fff", .5 * (t < 2.2 ? 1 - smoothstep(t, 1.95, 2.15) : 0));                              // opening flash
     paint("#ffc08a", .35 * smoothstep(t, 10.45, 10.62) * (1 - smoothstep(t, 10.8, 10.95)), "lighter"); // final light burst
     paint("#8b3fe0", .9 * smoothstep(t, 10.86, 11.02), "color");                                    // turn purple
     paint("#ff4fa0", .25 * smoothstep(t, 10.88, 11.04), "screen");
