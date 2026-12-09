@@ -22,7 +22,7 @@ export const EXTRA_EXTENSIONS = ["webm", "png", "webp"];
 export const EXTRA_SIDES = { up: -1 };
 // 0 = same plane as its image (same size, moves together, like one picture in layers).
 // > 0 = pushed toward the viewer (1 = distance between two images, .35 = slightly in front).
-export const EXTRA_OFFSET = 0;
+export const EXTRA_OFFSET = .35;
 
 // A layer is hidden completely (visible = false, its video paused) as soon as nothing of it
 // is left on the screen. This is measured from the real pixels, so it works for any PNG shape.
