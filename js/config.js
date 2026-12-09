@@ -24,6 +24,13 @@ export const EXTRA_SIDES = { up: -1 };
 // > 0 = pushed toward the viewer (1 = distance between two images, .35 = slightly in front).
 export const EXTRA_OFFSET = 0;
 
+// A layer is hidden completely (visible = false, its video paused) as soon as nothing of it
+// is left on the screen. This is measured from the real pixels, so it works for any PNG shape.
+// Before that, a layer that flew past the camera fades out between these two scales
+// (scale 1 = layer fills the screen exactly). Lower values = passed layers vanish sooner.
+export const LAYER_FADE_START = 3;
+export const LAYER_FADE_END = 3.6;
+
 // Videos stay paused (first frame) until their layer gets close, then they start.
 // The layer's on-screen scale is used as "closeness": 0.5 = layer is half the screen size.
 export const VIDEO_START_SCALE = .5;

@@ -1,7 +1,7 @@
 /* The flying-through-images scene (main canvas). */
 import {
   LAST_LAYER, IS_MOBILE, SCENE_OPEN, SCENE_CLOSE,
-  CAM_START, CAM_END, RETURN_START, RETURN_END, CAMERA_SHAKE, VIDEO_START_SCALE,
+  CAM_START, CAM_END, RETURN_START, RETURN_END, CAMERA_SHAKE, VIDEO_START_SCALE, LAYER_FADE_START, LAYER_FADE_END,
 } from "../config.js";
 import { clamp01, smoothstep } from "../utils.js";
 import { loadLayers, renderLayer, paintVideoFrame, updateBlur, disposeLayers } from "./layers.js";
@@ -76,15 +76,17 @@ export function createSceneRenderer(canvas) {
     const W = canvas.width, H = canvas.height;
     const lastLog = getLastLayerScale(camera - LAST_LAYER, t);
 
-    // Far to near. An extra layer (imageN-up / imageN-down) moves with its image,
-    // just a bit closer (delta < 0) or further away (delta > 0).
+    // Far to near. An extra layer (imageN-up) moves with its image,
+    // at the same depth or a bit closer (delta < 0).
     for (let k = entries.length - 1; k >= 0; k--) {
       const e = entries[k];
       // last image: no hard stop, grows and slows along a smooth curve
       const baseLog = e.main === LAST_LAYER ? lastLog : camera - e.main;
       const scale = Math.pow(2, baseLog - e.delta);
-      const alpha = e.main === LAST_LAYER && e.role === "main" ? 1 : 1 - smoothstep(scale, 3, 4.5);
-      const visible = scale >= .02 && alpha > 0;
+      const alpha = e.main === LAST_LAYER && e.role === "main"
+        ? 1 : 1 - smoothstep(scale, LAYER_FADE_START, LAYER_FADE_END);
+      // Hidden once nothing of it is left on the screen (also pauses its video).
+      const visible = scale >= .02 && alpha > 0 && scale < e.exitScale;
 
       if (e.kind === "video") controlVideo(e, scale, visible);
       if (!visible) continue;

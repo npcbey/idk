@@ -92,7 +92,7 @@ export async function loadLayers() {
     }
   }
   const entries = (await Promise.all(jobs)).filter(Boolean);
-  // Same depth (offset 0): up first, then the image itself, then down.
+  // Same depth (offset 0): the extra layer first, then the image itself.
   return entries.sort((a, b) => (a.main + a.delta) - (b.main + b.delta) || a.side - b.side);
 }
 
@@ -179,6 +179,32 @@ export function updateBlur(entry) {
   copyTo(entry.blur, entry.tiny, Math.max(1, Math.round(W / 4)), Math.max(1, Math.round(H / 4)));
 }
 
+/**
+ * Returns the layer scale from which nothing of the image is inside the screen anymore.
+ * Looks at the real pixels (alpha), so a PNG with holes or small parts is handled correctly.
+ * Infinity = never fully off-screen, 0 = fully transparent.
+ */
+function measureExitScale(entry) {
+  const tiny = entry.tiny, w = tiny.width, h = tiny.height;
+  try {
+    const data = tiny.getContext("2d").getImageData(0, 0, w, h).data;
+    let nearest = Infinity;   // distance of the closest visible pixel from the center (0..1 = on screen)
+    for (let y = 0; y < h; y++) {
+      const ny = Math.max(0, Math.abs((y + .5) / h * 2 - 1) - 1 / h);   // minus one pixel: stay safe
+      for (let x = 0; x < w; x++) {
+        if (data[(y * w + x) * 4 + 3] <= 12) continue;                   // practically transparent
+        const nx = Math.max(0, Math.abs((x + .5) / w * 2 - 1) - 1 / w);
+        nearest = Math.min(nearest, Math.max(nx, ny));
+      }
+    }
+    if (nearest === Infinity) return 0;
+    nearest = Math.max(0, nearest - .06);                                // room for the depth blur
+    return nearest > .001 ? 1 / nearest : Infinity;
+  } catch {
+    return Infinity;   // pixels not readable: never hide by measurement
+  }
+}
+
 /** Draws the current video frame into entry.layer. Returns false if there is no frame yet. */
 export function paintVideoFrame(entry) {
   const video = entry.media, layer = entry.layer;
@@ -232,4 +258,6 @@ export function renderLayer(entry, W, H) {
   }
 
   updateBlur(entry);
+  // Videos change every frame, so only images are measured.
+  entry.exitScale = entry.kind === "image" ? measureExitScale(entry) : Infinity;
 }
