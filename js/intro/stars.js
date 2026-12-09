@@ -19,26 +19,6 @@ function closingScale(t) {
   return CLOSING_CURVE[CLOSING_CURVE.length - 1][1];
 }
 
-// The moment the six stars become one: the star "pops" bigger and a haze gathers around it.
-const MERGE_AT = 1.5;      // seconds: stars are (almost) on top of each other
-const POP = 1.2;           // extra size of the merged star (1.2 = 2.2x, with a little overshoot)
-
-// 0 before the merge, shoots up fast, overshoots slightly, settles at 1
-function pop(t) {
-  const x = clamp01((t - MERGE_AT) / .22);
-  if (x <= 0) return 0;
-  const c1 = 1.70158, c3 = c1 + 1;
-  return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
-}
-
-// Haze around the merging star: builds up while the stars come together, fades while the window opens
-const mistAt = t => smoothstep(t, 1.3, 1.54) * (1 - smoothstep(t, 1.7, 1.95));
-
-const rgba = (hex, a) => {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`;
-};
-
 // On narrow (portrait) screens the star is relatively larger, otherwise it stays tiny.
 const baseStarSize = W => W < 700 ? Math.max(24, W * .075) : Math.max(22, W * .031);
 
@@ -58,38 +38,8 @@ export function createStarRenderer(canvas) {
     ctx.restore();
   }
 
-  // Soft glow cloud at the merge point plus a light ring that expands when the stars merge.
-  // `size` = size of the merged star, `mist` = cloud strength 0..1, `pulse` = ring progress 0..1.
-  function drawMist(cx, cy, size, mist, pulse) {
-    const W = innerWidth, H = innerHeight, maxR = Math.max(W, H);
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    if (mist > .001) {
-      const r = Math.min(size * 3.1, maxR);
-      const cloud = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-      cloud.addColorStop(0, "rgba(255,160,230,.36)");
-      cloud.addColorStop(.4, "rgba(215,95,240,.24)");
-      cloud.addColorStop(1, "rgba(170,50,230,0)");
-      ctx.globalAlpha = mist;
-      ctx.fillStyle = cloud;
-      ctx.fillRect(0, 0, W, H);
-    }
-    if (pulse > 0 && pulse < 1) {
-      const e = 1 - Math.pow(1 - pulse, 3);
-      const r = Math.min(size * (2 + 7 * e), maxR);
-      const ring = ctx.createRadialGradient(cx, cy, r * .55, cx, cy, r);
-      ring.addColorStop(0, "rgba(255,200,240,0)");
-      ring.addColorStop(.65, "rgba(255,190,240,.45)");
-      ring.addColorStop(1, "rgba(255,120,220,0)");
-      ctx.globalAlpha = 1 - pulse;
-      ctx.fillStyle = ring;
-      ctx.fillRect(0, 0, W, H);
-    }
-    ctx.restore();
-  }
-
   // Star-shaped window: dark outside, glowing edge, shows the scene inside
-  function drawWindow(cx, cy, size, glow, darkOutside, pixelRatio, fx) {
+  function drawWindow(cx, cy, size, glow, darkOutside, pixelRatio) {
     const W = innerWidth, H = innerHeight;
     if (darkOutside) {
       ctx.globalAlpha = 1;
@@ -105,7 +55,6 @@ export function createStarRenderer(canvas) {
     ctx.globalAlpha = glow;
     ctx.fillStyle = halo;
     ctx.fillRect(0, 0, W, H);
-    if (fx) drawMist(cx, cy, fx.size, fx.mist, fx.pulse);
 
     const gradient = ctx.createLinearGradient(2, 6, 22, 18);
     gradient.addColorStop(0, "#ffb03d");
@@ -157,62 +106,24 @@ export function createStarRenderer(canvas) {
     const cx = W / 2, cy = H / 2;
     const size = baseStarSize(W), gap = size * 1.4;
 
-    // The merged star pops bigger the moment the stars come together
-    const popSize = size * (1 + POP * pop(t));
-    const pulse = clamp01((t - MERGE_AT) / .4);
-
     // 1) Six stars appear, turn white and merge quickly
     if (t < 1.54) {
       const whiteness = smoothstep(t, .6, 1);
       const spread = z => 1 - smoothstep(z, 1.3, 1.54); // 1: apart, 0: merged
-      const sp = spread(t), converge = 1 - sp;
-
-      // Haze: one soft cloud holding the stars together (tightens as they merge),
-      // plus a colored glow around every star
-      const cloud = smoothstep(t, .2, .75);
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      ctx.translate(cx, cy);
-      ctx.scale(1, .55);
-      const rx = gap * (.9 + 2.9 * sp) + size * 1.5 * converge;
-      const body = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
-      body.addColorStop(0, "rgba(235,125,240,.42)");
-      body.addColorStop(.5, "rgba(190,70,235,.2)");
-      body.addColorStop(1, "rgba(170,50,230,0)");
-      ctx.globalAlpha = cloud * (.55 + .45 * converge);
-      ctx.fillStyle = body;
-      ctx.fillRect(-rx, -rx, rx * 2, rx * 2);
-      ctx.restore();
-
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      for (let i = 0; i < 6; i++) {
-        const visible = smoothstep(t, .15 + i * .04, .4 + i * .04);
-        const x = cx + (i - 2.5) * gap * sp, r = size * (1.4 + 1.3 * converge);
-        const haze = ctx.createRadialGradient(x, cy, 0, x, cy, r);
-        haze.addColorStop(0, rgba(STAR_COLORS[i], .55));
-        haze.addColorStop(1, rgba(STAR_COLORS[i], 0));
-        ctx.globalAlpha = visible * (.4 + .3 * converge);
-        ctx.fillStyle = haze;
-        ctx.fillRect(x - r, cy - r, r * 2, r * 2);
-      }
-      ctx.restore();
-      drawMist(cx, cy, popSize, mistAt(t), pulse);
-
       for (let i = 0; i < 6; i++) {
         const visible = smoothstep(t, .15 + i * .04, .4 + i * .04);
         const color = mixWithWhite(STAR_COLORS[i], whiteness);
-        const x = cx + (i - 2.5) * gap * sp;
-        const trail = (i - 2.5) * gap * (spread(t - .05) - sp);
+        const x = cx + (i - 2.5) * gap * spread(t);
+        const trail = (i - 2.5) * gap * (spread(t - .05) - spread(t));
         ctx.shadowColor = STAR_COLORS[i];
         ctx.shadowBlur = (18 - 12 * whiteness) * pixelRatio;
         if (Math.abs(trail) < 1) {
-          drawStar(x, cy, popSize, color, visible);
+          drawStar(x, cy, size, color, visible);
         } else {
           ctx.shadowBlur = 0;
           const trailCount = IS_MOBILE ? 9 : 16;
           for (let n = 0; n < trailCount; n++) {
-            drawStar(x + trail * n / (trailCount - 1), cy, popSize, color, .2);
+            drawStar(x + trail * n / (trailCount - 1), cy, size, color, .2);
           }
         }
       }
@@ -221,9 +132,9 @@ export function createStarRenderer(canvas) {
     // 2) The single star grows, turns transparent and opens onto the images
     else if (t < 2.25) {
       const burst = clamp01((t - SCENE_OPEN) / .4);
-      const grown = popSize * Math.pow(200, smoothstep(burst, 0, 1));
+      const grown = size * (1 + .45 * smoothstep(t, 1.54, 1.7)) * Math.pow(200, smoothstep(burst, 0, 1));
       const glow = smoothstep(t, 1.56, 1.76) * (1 - smoothstep(t, 2.0, 2.22));
-      drawWindow(cx, cy, grown, glow, t >= SCENE_OPEN, pixelRatio, { size: popSize, mist: mistAt(t), pulse });
+      drawWindow(cx, cy, grown, glow, t >= SCENE_OPEN, pixelRatio);
       drawStar(cx, cy, grown, "#fff", 1 - smoothstep(t, 1.7, 1.85));
     }
     // 3) At the end the window closes, a small white star remains.
