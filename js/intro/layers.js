@@ -1,5 +1,10 @@
-/* Loading and preparing the image layers (offscreen canvases). */
-import { IMAGE_COUNT, IMAGE_DIR, IMAGE_PREFIX, LAST_LAYER } from "../config.js";
+/* Loading and preparing the layers (images, transparent PNGs, WebM videos). */
+import {
+  IMAGE_COUNT, IMAGE_DIR, IMAGE_PREFIX, LAST_LAYER,
+  MAIN_EXTENSIONS, EXTRA_EXTENSIONS, EXTRA_SIDES, EXTRA_OFFSET, VIDEO_LOOP,
+} from "../config.js";
+
+/* ---------- Loading ---------- */
 
 const loadImage = src => new Promise(resolve => {
   const img = new Image();
@@ -8,15 +13,101 @@ const loadImage = src => new Promise(resolve => {
   img.src = src;
 });
 
-/** Loads image1..imageN. Tries .png first (transparent), then .jpg. */
-export function loadImages() {
-  return Promise.all(Array.from({ length: IMAGE_COUNT }, async (_, i) => {
-    const base = `${IMAGE_DIR}${IMAGE_PREFIX}${i + 1}`;
-    const png = await loadImage(`${base}.png`);
-    if (png) return { img: png, transparent: true };
-    return { img: await loadImage(`${base}.jpg`), transparent: false };
-  }));
+// Videos live in a tiny invisible box: some mobile browsers refuse to play detached videos.
+let holder = null;
+function getHolder() {
+  if (!holder) {
+    holder = document.createElement("div");
+    holder.setAttribute("aria-hidden", "true");
+    holder.style.cssText =
+      "position:fixed;left:0;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;z-index:-1";
+    document.body.appendChild(holder);
+  }
+  return holder;
 }
+
+const loadVideo = src => new Promise(resolve => {
+  const video = document.createElement("video");
+  video.muted = video.defaultMuted = true;       // muted = autoplay is allowed
+  video.loop = VIDEO_LOOP;
+  video.playsInline = true;
+  video.preload = "auto";
+  video.setAttribute("muted", "");
+  video.setAttribute("playsinline", "");
+  video.setAttribute("webkit-playsinline", "");
+
+  let done = false;
+  const finish = ok => {
+    if (done) return;
+    done = true;
+    clearTimeout(giveUp);
+    if (!ok) { video.removeAttribute("src"); video.load(); video.remove(); }
+    resolve(ok ? video : null);
+  };
+  const giveUp = setTimeout(() => finish(video.readyState >= 1), 8000);
+
+  video.addEventListener("loadeddata", () => finish(true), { once: true });
+  video.addEventListener("error", () => finish(false), { once: true });
+  // iOS often skips "loadeddata" until play(): metadata is enough after a short wait.
+  video.addEventListener("loadedmetadata", () => setTimeout(() => finish(true), 1500), { once: true });
+
+  getHolder().appendChild(video);
+  video.src = src;
+});
+
+/** Tries base.webm, base.png ... in order. Returns { kind, media, transparent } or null. */
+async function loadMedia(base, extensions) {
+  for (const ext of extensions) {
+    const src = `${base}.${ext}`;
+    if (ext === "webm") {
+      const media = await loadVideo(src);
+      if (media) return { kind: "video", media, transparent: true };
+    } else {
+      const media = await loadImage(src);
+      if (media) return { kind: "image", media, transparent: ext !== "jpg" && ext !== "jpeg" };
+    }
+  }
+  return null;
+}
+
+/**
+ * Loads everything and returns a list of layer entries, nearest to the camera first:
+ *   { role: "main" | "extra", main, delta, kind, media, transparent }
+ * `main`  = index of the image it belongs to, `delta` = depth offset from it
+ * (negative = in front of it, positive = behind it).
+ */
+export async function loadLayers() {
+  const jobs = [];
+  for (let i = 0; i < IMAGE_COUNT; i++) {
+    const base = `${IMAGE_DIR}${IMAGE_PREFIX}${i + 1}`;
+
+    jobs.push(loadMedia(base, MAIN_EXTENSIONS).then(found => ({
+      role: "main", main: i, delta: 0,
+      ...(found || { kind: "image", media: null, transparent: false }), // placeholder when missing
+    })));
+
+    for (const [side, direction] of Object.entries(EXTRA_SIDES)) {
+      jobs.push(loadMedia(`${base}-${side}`, EXTRA_EXTENSIONS).then(found =>
+        found && { role: "extra", main: i, delta: direction * EXTRA_OFFSET, ...found }));
+    }
+  }
+  const entries = (await Promise.all(jobs)).filter(Boolean);
+  return entries.sort((a, b) => (a.main + a.delta) - (b.main + b.delta));
+}
+
+/** Stops and removes all videos. */
+export function disposeLayers(entries) {
+  for (const e of entries) {
+    if (e.kind !== "video") continue;
+    e.media.pause();
+    e.media.removeAttribute("src");
+    e.media.load();
+    e.media.remove();
+    e.playing = false;
+  }
+}
+
+/* ---------- Drawing ---------- */
 
 function drawBlob(g, x, y, r, innerStop, color, outerColor) {
   const gradient = g.createRadialGradient(x, y, 0, x, y, r);
@@ -50,52 +141,94 @@ function drawPlaceholder(g, i, W, H) {
   g.fillText(`IMAGE ${i + 1}`, W / 2, H * (i === LAST_LAYER ? .55 : .17));
 }
 
-function makeScaledCopy(source, W, H) {
-  const c = document.createElement("canvas");
-  c.width = Math.max(1, Math.round(W));
-  c.height = Math.max(1, Math.round(H));
-  const g = c.getContext("2d");
-  g.imageSmoothingQuality = "high";
-  g.drawImage(source, 0, 0, c.width, c.height);
-  return c;
+/** Draws `source` so it covers the whole W x H area (like CSS object-fit: cover). */
+function drawCover(g, source, sw, sh, W, H) {
+  const s = Math.max(W / sw, H / sh);
+  g.drawImage(source, (W - sw * s) / 2, (H - sh * s) / 2, sw * s, sh * s);
 }
 
-/**
- * Draws layer `index` into `layer` (a canvas) at size W x H.
- * Returns a blurred copy used for the depth-of-field effect when close to the camera.
- */
-export function renderLayer(layer, entry, index, W, H) {
-  layer.width = W;
-  layer.height = H;
-  const g = layer.getContext("2d");
-  const { img, transparent } = entry;
-
-  if (img) {
-    const s = Math.max(W / img.width, H / img.height);
-    g.drawImage(img, (W - img.width * s) / 2, (H - img.height * s) / 2, img.width * s, img.height * s);
-  } else {
-    drawPlaceholder(g, index, W, H);
-  }
-
+// Soft edge of the very first layer
+function applyFirstLayerMask(g, W, H) {
   g.save();
   g.translate(W / 2, H / 2);
   g.scale(W / 2, H / 2);
-  if (!transparent && index < LAST_LAYER) {
-    g.globalCompositeOperation = "source-atop";       // shadow around the hole
-    drawBlob(g, 0, 0, .75, .4, "rgba(10,8,20,.65)", "rgba(10,8,20,0)");
-    g.globalCompositeOperation = "destination-out";   // carve the center
-    drawBlob(g, 0, 0, .45, .68, "#000", "rgba(0,0,0,0)");
-    for (let n = 0; n < 9; n++) {
-      const angle = n * .698 + index;
-      const r = .12 + ((n * 7 + index * 3) % 5) * .012;
-      drawBlob(g, Math.cos(angle) * .27, Math.sin(angle) * .27, r, .55, "#000", "rgba(0,0,0,0)");
-    }
-  }
-  if (index === 0) {
-    g.globalCompositeOperation = "destination-in";
-    drawBlob(g, 0, 0, 1.02, .72, "#000", "rgba(0,0,0,0)");
-  }
+  g.globalCompositeOperation = "destination-in";
+  drawBlob(g, 0, 0, 1.02, .72, "#000", "rgba(0,0,0,0)");
   g.restore();
+}
 
-  return makeScaledCopy(makeScaledCopy(layer, W / 14, H / 14), W / 4, H / 4);
+function copyTo(target, source, w, h) {
+  if (target.width !== w || target.height !== h) {
+    target.width = w;
+    target.height = h;
+  }
+  const g = target.getContext("2d");
+  g.clearRect(0, 0, w, h);
+  g.imageSmoothingQuality = "high";
+  g.drawImage(source, 0, 0, w, h);
+}
+
+/** Refreshes the blurred copy (entry.blur) used for the depth-of-field effect. */
+export function updateBlur(entry) {
+  const { layer } = entry;
+  if (!entry.tiny) entry.tiny = document.createElement("canvas");
+  if (!entry.blur) entry.blur = document.createElement("canvas");
+  const W = layer.width, H = layer.height;
+  copyTo(entry.tiny, layer, Math.max(1, Math.round(W / 14)), Math.max(1, Math.round(H / 14)));
+  copyTo(entry.blur, entry.tiny, Math.max(1, Math.round(W / 4)), Math.max(1, Math.round(H / 4)));
+}
+
+/** Draws the current video frame into entry.layer. Returns false if there is no frame yet. */
+export function paintVideoFrame(entry) {
+  const video = entry.media, layer = entry.layer;
+  if (video.readyState < 2 || !video.videoWidth) return false;
+  const g = layer.getContext("2d");
+  g.clearRect(0, 0, layer.width, layer.height);
+  drawCover(g, video, video.videoWidth, video.videoHeight, layer.width, layer.height);
+  if (entry.role === "main" && entry.main === 0) applyFirstLayerMask(g, layer.width, layer.height);
+  return true;
+}
+
+/**
+ * Prepares entry.layer (an offscreen canvas) at size W x H.
+ * Images are drawn once here; videos are marked dirty and repainted every frame by the scene.
+ */
+export function renderLayer(entry, W, H) {
+  if (!entry.layer) entry.layer = document.createElement("canvas");
+  const layer = entry.layer;
+  layer.width = W;
+  layer.height = H;
+  const g = layer.getContext("2d");
+  const isMain = entry.role === "main";
+
+  if (entry.kind === "video") {
+    entry.dirty = entry.blurDirty = true;
+  } else if (entry.media) {
+    const img = entry.media;
+    drawCover(g, img, img.naturalWidth || img.width, img.naturalHeight || img.height, W, H);
+  } else if (isMain) {
+    drawPlaceholder(g, entry.main, W, H);
+  }
+
+  if (entry.kind === "image") {
+    // Opaque main JPGs get a hole in the middle; PNG / WebM / extra layers keep their own shape.
+    if (isMain && !entry.transparent && entry.main < LAST_LAYER) {
+      g.save();
+      g.translate(W / 2, H / 2);
+      g.scale(W / 2, H / 2);
+      g.globalCompositeOperation = "source-atop";       // shadow around the hole
+      drawBlob(g, 0, 0, .75, .4, "rgba(10,8,20,.65)", "rgba(10,8,20,0)");
+      g.globalCompositeOperation = "destination-out";   // carve the center
+      drawBlob(g, 0, 0, .45, .68, "#000", "rgba(0,0,0,0)");
+      for (let n = 0; n < 9; n++) {
+        const angle = n * .698 + entry.main;
+        const r = .12 + ((n * 7 + entry.main * 3) % 5) * .012;
+        drawBlob(g, Math.cos(angle) * .27, Math.sin(angle) * .27, r, .55, "#000", "rgba(0,0,0,0)");
+      }
+      g.restore();
+    }
+    if (isMain && entry.main === 0) applyFirstLayerMask(g, W, H);
+  }
+
+  updateBlur(entry);
 }

@@ -1,20 +1,19 @@
 /* The flying-through-images scene (main canvas). */
 import {
-  IMAGE_COUNT, LAST_LAYER, IS_MOBILE, SCENE_OPEN, SCENE_CLOSE,
-  CAM_START, CAM_END, RETURN_START, RETURN_END, CAMERA_SHAKE,
+  LAST_LAYER, IS_MOBILE, SCENE_OPEN, SCENE_CLOSE,
+  CAM_START, CAM_END, RETURN_START, RETURN_END, CAMERA_SHAKE, VIDEO_START_SCALE,
 } from "../config.js";
 import { clamp01, smoothstep } from "../utils.js";
-import { loadImages, renderLayer } from "./layers.js";
+import { loadLayers, renderLayer, paintVideoFrame, updateBlur, disposeLayers } from "./layers.js";
 import {
   getCameraPosition, getLastLayerScale, TIME_SHIFT,
 } from "./camera.js";
 
 export function createSceneRenderer(canvas) {
   const ctx = canvas.getContext("2d");
-  let images = [];
-  const layers = [], blurred = [];
+  let entries = [];   // all layers (images, transparent PNGs, videos), nearest first
 
-  const load = async () => { images = await loadImages(); };
+  const load = async () => { entries = await loadLayers(); };
 
   // On phones dpr can be 3: 8 large canvases at that resolution would kill memory and smoothness,
   // so both dpr and the total pixel count are capped on phones.
@@ -31,23 +30,68 @@ export function createSceneRenderer(canvas) {
     const scale = getResolutionScale();
     const W = canvas.width = Math.round(innerWidth * scale);
     const H = canvas.height = Math.round(innerHeight * scale);
-    for (let i = 0; i < IMAGE_COUNT; i++) {
-      if (!layers[i]) layers[i] = document.createElement("canvas");
-      blurred[i] = renderLayer(layers[i], images[i], i, W, H);
+    for (const e of entries) renderLayer(e, W, H);
+  }
+
+  // A video starts when its layer gets close to the camera and pauses again when it is gone.
+  function controlVideo(e, scale, visible) {
+    const near = visible && scale >= VIDEO_START_SCALE;
+    if (near && !e.playing && !(e.retryAt > performance.now())) {
+      e.playing = true;
+      const attempt = e.media.play();
+      if (attempt) attempt.catch(() => { e.playing = false; e.retryAt = performance.now() + 500; });
+    } else if (!near && e.playing) {
+      e.playing = false;
+      e.media.pause();
     }
+  }
+
+  // Copies the newest video frame into the layer canvas (only when the frame changed).
+  function refreshVideo(e, needBlur) {
+    const video = e.media;
+    if (video.readyState >= 2 && (e.dirty || video.currentTime !== e.lastTime)) {
+      if (paintVideoFrame(e)) {
+        e.lastTime = video.currentTime;
+        e.dirty = false;
+        e.blurDirty = true;
+      }
+    }
+    if (needBlur && e.blurDirty) {
+      updateBlur(e);
+      e.blurDirty = false;
+    }
+  }
+
+  function pauseVideos() {
+    for (const e of entries) {
+      if (e.kind === "video" && e.playing) { e.playing = false; e.media.pause(); }
+    }
+  }
+
+  function dispose() {
+    disposeLayers(entries);
   }
 
   function drawScene(camera, t, motionBlur = 0) {
     const W = canvas.width, H = canvas.height;
-    for (let i = LAST_LAYER; i >= 0; i--) {
-      let scale = Math.pow(2, camera - i);
+    const lastLog = getLastLayerScale(camera - LAST_LAYER, t);
+
+    // Far to near. An extra layer (imageN-up / imageN-down) moves with its image,
+    // just a bit closer (delta < 0) or further away (delta > 0).
+    for (let k = entries.length - 1; k >= 0; k--) {
+      const e = entries[k];
       // last image: no hard stop, grows and slows along a smooth curve
-      if (i === LAST_LAYER) scale = Math.pow(2, getLastLayerScale(camera - LAST_LAYER, t));
-      const alpha = i === LAST_LAYER ? 1 : 1 - smoothstep(scale, 3, 4.5);
-      if (scale < .02 || alpha <= 0) continue;
+      const baseLog = e.main === LAST_LAYER ? lastLog : camera - e.main;
+      const scale = Math.pow(2, baseLog - e.delta);
+      const alpha = e.main === LAST_LAYER && e.delta === 0 ? 1 : 1 - smoothstep(scale, 3, 4.5);
+      const visible = scale >= .02 && alpha > 0;
+
+      if (e.kind === "video") controlVideo(e, scale, visible);
+      if (!visible) continue;
 
       const x = W * (1 - scale) / 2, y = H * (1 - scale) / 2;
-      const depthBlur = i === LAST_LAYER ? 0 : smoothstep(scale, 1.25, 2.4); // depth of field
+      const depthBlur = e.main === LAST_LAYER ? 0 : smoothstep(scale, 1.25, 2.4); // depth of field
+      if (e.kind === "video") refreshVideo(e, depthBlur > 0);
 
       // Motion blur only on far / small layers; close layers stay sharp.
       const farShare = 1 - smoothstep(scale, .72, 1.35);
@@ -56,18 +100,18 @@ export function createSceneRenderer(canvas) {
       if (depthBlur < 1) {
         const sharpAlpha = alpha * Math.min(1, 2 * (1 - depthBlur));
         ctx.globalAlpha = sharpAlpha;
-        ctx.drawImage(layers[i], x, y, W * scale, H * scale);
+        ctx.drawImage(e.layer, x, y, W * scale, H * scale);
         if (layerMotionBlur > .001) {
           for (let n = 1; n <= 2; n++) {
             const m = 1 + n * .018 * layerMotionBlur;
             ctx.globalAlpha = sharpAlpha * (.12 * layerMotionBlur);
-            ctx.drawImage(layers[i], W * (1 - scale * m) / 2, H * (1 - scale * m) / 2, W * scale * m, H * scale * m);
+            ctx.drawImage(e.layer, W * (1 - scale * m) / 2, H * (1 - scale * m) / 2, W * scale * m, H * scale * m);
           }
         }
       }
       if (depthBlur > 0) {
         ctx.globalAlpha = alpha * Math.min(1, 2 * depthBlur);
-        ctx.drawImage(blurred[i], x, y, W * scale, H * scale);
+        ctx.drawImage(e.blur, x, y, W * scale, H * scale);
       }
     }
     ctx.globalAlpha = 1;
@@ -90,7 +134,7 @@ export function createSceneRenderer(canvas) {
     // Canvas closes at the same time as the closing star (TIME_SHIFT included)
     const open = t >= SCENE_OPEN && t + TIME_SHIFT < SCENE_CLOSE;
     canvas.style.opacity = open ? 1 : 0;
-    if (!open) return;
+    if (!open) { pauseVideos(); return; }
 
     const returning = clamp01((t - RETURN_START) / (RETURN_END - RETURN_START));
     const camera = getCameraPosition(t);
@@ -119,5 +163,5 @@ export function createSceneRenderer(canvas) {
       `rotate(${Math.sin(t * 1.1) * .35 * CAMERA_SHAKE}deg)`;
   }
 
-  return { load, build, render };
+  return { load, build, render, dispose };
 }

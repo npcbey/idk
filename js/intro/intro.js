@@ -46,6 +46,7 @@ export function initIntro({ onComplete } = {}) {
   function finish() {
     if (finished) return;
     finished = true;
+    scene.dispose();   // stop videos, free memory
 
     root.classList.add("is-done");
     onComplete?.();

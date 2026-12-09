@@ -4,12 +4,29 @@ export const BG_COLOR = "#1d1f2b";
 export const LOGO_TEXT = "NPC";          // text shown at the end of the intro
 
 // Images: image1 (front-most) ... imageN (back-most, visible at the end).
-// imageN.jpg -> center is carved out automatically, the one behind shows through.
-// imageN.png -> transparent PNG keeps its own holes.
+// imageN.jpg  -> center is carved out automatically, the one behind shows through.
+// imageN.png  -> transparent PNG keeps its own holes.
+// imageN.webm -> transparent video (VP8/VP9 + alpha), also keeps its own holes.
 export const IMAGE_COUNT = 4;
 export const IMAGE_DIR = "assets/images/";
 export const IMAGE_PREFIX = "image";
 export const LAST_LAYER = IMAGE_COUNT - 1;
+
+// Which file types are tried, in this order (first one found wins).
+export const MAIN_EXTENSIONS = ["webm", "png", "jpg"];
+export const EXTRA_EXTENSIONS = ["webm", "png", "webp"];
+
+// Extra transparent layers next to any image. Just add the file, no code needed:
+//   assets/images/image4-up.webm    -> slightly IN FRONT of image4
+//   assets/images/image4-down.webm  -> slightly BEHIND image4 (visible through its holes)
+// Works for every imageN (image1-up, image2-down, ...).
+export const EXTRA_SIDES = { up: -1, down: 1 };
+export const EXTRA_OFFSET = .35;          // distance from its image (1 = distance between two images)
+
+// Videos stay paused (first frame) until their layer gets close, then they start.
+// The layer's on-screen scale is used as "closeness": 0.5 = layer is half the screen size.
+export const VIDEO_START_SCALE = .5;
+export const VIDEO_LOOP = true;
 
 // Phone / tablet detection: touch screen or narrow screen
 export const IS_MOBILE =
