@@ -1,7 +1,7 @@
 /* Star animation: six stars merge, then one star opens a window to the images
    and closes again at the end. Drawn on its own canvas. */
 import {
-  BG_COLOR, IS_MOBILE, STAR_COLORS, STAR_PATH, SCENE_OPEN, CLOSING_STAR_START,
+  BG_COLOR, IS_MOBILE, STAR_COLORS, STAR_PATH, SCENE_OPEN, CAM_START, CLOSING_STAR_START,
 } from "../config.js";
 import { clamp01, smoothstep, mixWithWhite } from "../utils.js";
 import { TIME_SHIFT } from "./camera.js";
@@ -10,6 +10,12 @@ import { TIME_SHIFT } from "./camera.js";
 const CLOSING_CURVE = [
   [10.96, 300], [11.0, 100], [11.1, 21], [11.2, 11.3], [11.3, 2.5], [11.4, .85], [11.5, .65],
 ];
+
+// The opening plays the closing star backwards: closing time CLOSING_END maps to CAM_START,
+// CLOSING_STAR_START maps to OPEN_END.
+const CLOSING_END = 11.86;
+const OPEN_END = CAM_START + (CLOSING_END - CLOSING_STAR_START);
+const CLOSING_REST = CLOSING_CURVE[CLOSING_CURVE.length - 1][1]; // size of the small star at the end
 
 function closingScale(t) {
   for (let i = 1; i < CLOSING_CURVE.length; i++) {
@@ -129,13 +135,17 @@ export function createStarRenderer(canvas) {
       }
       ctx.shadowBlur = 0;
     }
-    // 2) The single star grows, turns transparent and opens onto the images
-    else if (t < 2.25) {
-      const burst = clamp01((t - SCENE_OPEN) / .4);
-      const grown = size * (1 + .45 * smoothstep(t, 1.54, 1.7)) * Math.pow(200, smoothstep(burst, 0, 1));
-      const glow = smoothstep(t, 1.56, 1.76) * (1 - smoothstep(t, 2.0, 2.22));
-      drawWindow(cx, cy, grown, glow, t >= SCENE_OPEN, pixelRatio);
-      drawStar(cx, cy, grown, "#fff", 1 - smoothstep(t, 1.7, 1.85));
+    // 2) Reverse of the closing star: the white star turns into a star-shaped window that grows
+    // (same curve and timing as the closing, played backwards) until it opens onto the images.
+    else if (t < OPEN_END) {
+      const ts = CLOSING_END - (t - CAM_START);          // closing time, running backwards
+      const scaled = size * closingScale(ts) / CLOSING_REST; // starts at the merged star's size
+      const glow = smoothstep(ts, CLOSING_STAR_START, 11.04) * (1 - smoothstep(ts, 11.2, 11.38));
+      drawWindow(cx, cy, scaled, glow, t >= SCENE_OPEN, pixelRatio);
+      if (ts > 11.08) { // the inside of the window lightens up, revealing the scene
+        drawStar(cx, cy, scaled, BG_COLOR, smoothstep(ts, 11.08, 11.28));
+        drawStar(cx, cy, scaled, "#fff", smoothstep(ts, 11.24, 11.42));
+      }
     }
     // 3) At the end the window closes, a small white star remains.
     // Started TIME_SHIFT seconds earlier: the star begins the moment image 1 appears.
