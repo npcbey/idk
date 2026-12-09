@@ -60,3 +60,5 @@ export const CAM_TO = LAST_LAYER + 1.25;
 export const CAM_SPEED = (CAM_TO - CAM_FROM) / (CAM_END - CAM_START);
 export const FIRST_IMAGE_SCALE = 3.5;     // when layer 1 shrinks to this scale on the way back, the star starts
 export const CAMERA_SHAKE = 0;            // 0 = perfectly still
+export const CAMERA_SWAY = 1;             // gentle drift + roll while flying (grows with speed). 0 = off, 2 = twice as much
+export const CAMERA_ACCEL = .2;           // share of the flight spent speeding up from a standstill (0 = instant start)
