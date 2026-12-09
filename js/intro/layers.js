@@ -72,7 +72,7 @@ async function loadMedia(base, extensions) {
 
 /**
  * Loads everything and returns a list of layer entries, nearest to the camera first:
- *   { role: "main" | "extra", main, delta, kind, media, transparent }
+ *   { role: "main" | "extra", main, delta, side, kind, media, transparent }
  * `main`  = index of the image it belongs to, `delta` = depth offset from it
  * (negative = in front of it, positive = behind it).
  */
@@ -82,17 +82,18 @@ export async function loadLayers() {
     const base = `${IMAGE_DIR}${IMAGE_PREFIX}${i + 1}`;
 
     jobs.push(loadMedia(base, MAIN_EXTENSIONS).then(found => ({
-      role: "main", main: i, delta: 0,
+      role: "main", main: i, delta: 0, side: 0,
       ...(found || { kind: "image", media: null, transparent: false }), // placeholder when missing
     })));
 
     for (const [side, direction] of Object.entries(EXTRA_SIDES)) {
       jobs.push(loadMedia(`${base}-${side}`, EXTRA_EXTENSIONS).then(found =>
-        found && { role: "extra", main: i, delta: direction * EXTRA_OFFSET, ...found }));
+        found && { role: "extra", main: i, delta: direction * EXTRA_OFFSET, side: direction, ...found }));
     }
   }
   const entries = (await Promise.all(jobs)).filter(Boolean);
-  return entries.sort((a, b) => (a.main + a.delta) - (b.main + b.delta));
+  // Same depth (offset 0): up first, then the image itself, then down.
+  return entries.sort((a, b) => (a.main + a.delta) - (b.main + b.delta) || a.side - b.side);
 }
 
 /** Stops and removes all videos. */

@@ -17,11 +17,14 @@ export const MAIN_EXTENSIONS = ["webm", "png", "jpg"];
 export const EXTRA_EXTENSIONS = ["webm", "png", "webp"];
 
 // Extra transparent layers next to any image. Just add the file, no code needed:
-//   assets/images/image4-up.webm    -> slightly IN FRONT of image4
-//   assets/images/image4-down.webm  -> slightly BEHIND image4 (visible through its holes)
+//   assets/images/image4-up.webm    -> drawn ON TOP of image4
+//   assets/images/image4-down.webm  -> drawn UNDER image4 (visible through its holes)
 // Works for every imageN (image1-up, image2-down, ...).
 export const EXTRA_SIDES = { up: -1, down: 1 };
-export const EXTRA_OFFSET = .35;          // distance from its image (1 = distance between two images)
+// 0 = same plane as its image (same size, moves together, like one picture in layers).
+// > 0 = pushed away from the image: up comes closer to the viewer, down goes further back
+//       (1 = distance between two images, .35 = slightly apart).
+export const EXTRA_OFFSET = 0;
 
 // Videos stay paused (first frame) until their layer gets close, then they start.
 // The layer's on-screen scale is used as "closeness": 0.5 = layer is half the screen size.

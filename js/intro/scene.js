@@ -83,7 +83,7 @@ export function createSceneRenderer(canvas) {
       // last image: no hard stop, grows and slows along a smooth curve
       const baseLog = e.main === LAST_LAYER ? lastLog : camera - e.main;
       const scale = Math.pow(2, baseLog - e.delta);
-      const alpha = e.main === LAST_LAYER && e.delta === 0 ? 1 : 1 - smoothstep(scale, 3, 4.5);
+      const alpha = e.main === LAST_LAYER && e.role === "main" ? 1 : 1 - smoothstep(scale, 3, 4.5);
       const visible = scale >= .02 && alpha > 0;
 
       if (e.kind === "video") controlVideo(e, scale, visible);
